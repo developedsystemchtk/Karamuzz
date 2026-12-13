@@ -88,3 +88,15 @@ begin
   if v_room is null then raise exception 'forbidden'; end if;
   update queue_items set status = 'done' where id = p_id and room_id = v_room and status = 'queued';
 end $$;
+
+-- ===== เครดิตค้นหา (นับโควตา YouTube search.list) =====
+-- หลังรันไฟล์นี้ ให้ตั้ง secret เอง: insert into app_config values ('api_secret','<สุ่มค่ายาว ๆ>');
+-- และใส่ค่าเดียวกันใน Vercel เป็น CREDIT_SECRET
+create table app_config (key text primary key, value text not null);
+alter table app_config enable row level security;
+insert into app_config values ('search_limit', '100');
+create table search_usage (day date primary key, used int not null default 0);
+alter table search_usage enable row level security;
+create policy "read usage" on search_usage for select using (true);
+alter publication supabase_realtime add table search_usage;
+-- ฟังก์ชัน search_credits() และ use_search_credit() ดูในโฟลเดอร์ supabase/credits.sql

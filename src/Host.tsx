@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { MutableRefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import Ico from './Ico'
-import { hostKey, supabase, useQueue } from './lib'
+import { CreditMeter, Eq, Loader, Logo, Mascot, Orbit, Skel, Spinner, Sticker, YouTubeMark } from './ui'
+import { hostKey, supabase, thumb, useCredits, useQueue } from './lib'
 
 declare global { interface Window { YT: any; onYouTubeIframeAPIReady?: () => void } }
 
@@ -19,90 +20,164 @@ function loadYT(): Promise<void> {
   })
 }
 
-function Player({ videoId, onEnd }: { videoId: string; onEnd: () => void }) {
+function Player({ videoId, onEnd, apiRef }: { videoId: string; onEnd: () => void; apiRef: MutableRefObject<any> }) {
   const box = useRef<HTMLDivElement>(null)
-  const player = useRef<any>(null)
   const end = useRef(onEnd); end.current = onEnd
+  const [ready, setReady] = useState(false)
 
   useEffect(() => {
     let dead = false
+    setReady(false)
+    const fallback = setTimeout(() => setReady(true), 8000) // กันม่านโหลดค้างถ้าเบราว์เซอร์บล็อกเล่นอัตโนมัติ
     loadYT().then(() => {
       if (dead) return
-      if (player.current) return player.current.loadVideoById(videoId)
-      player.current = new window.YT.Player(box.current, {
+      if (apiRef.current) return apiRef.current.loadVideoById(videoId)
+      apiRef.current = new window.YT.Player(box.current, {
         videoId, width: '100%', height: '100%',
         playerVars: { autoplay: 1, rel: 0, playsinline: 1 },
         events: {
           onReady: (e: any) => e.target.playVideo(),
-          onStateChange: (e: any) => e.data === 0 && end.current(), // ended
+          onStateChange: (e: any) => {
+            if (e.data === 1 || e.data === 2) setReady(true)
+            if (e.data === 0) end.current()
+          },
           onError: () => end.current(), // ฝังไม่ได้/ถูกลบ: ข้ามไปเพลงถัดไป
         },
       })
     })
-    return () => { dead = true }
-  }, [videoId])
-  useEffect(() => () => { player.current?.destroy?.(); player.current = null }, [])
+    return () => { dead = true; clearTimeout(fallback) }
+  }, [videoId, apiRef])
+  useEffect(() => () => { apiRef.current?.destroy?.(); apiRef.current = null }, [apiRef])
 
-  return <div className="frame player"><div ref={box} /></div>
+  return (
+    <div className="frame player">
+      <div ref={box} />
+      <div className={`veil${ready ? ' off' : ''}`}><Orbit n="play" size={150} /><p>กำลังโหลดเพลง</p><Skel w={180} h={6} r={3} /></div>
+    </div>
+  )
 }
+
+const Avatar = ({ name }: { name: string }) => <span className="av" aria-hidden>{[...name][0]?.toUpperCase()}</span>
 
 export default function Host() {
   const code = (useParams().code ?? '').toUpperCase()
   const token = localStorage.getItem(hostKey(code))
   const { state, playing, queued, refetch } = useQueue(code)
+  const { credits } = useCredits()
   const [started, setStarted] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [removing, setRemoving] = useState<number | null>(null)
+  const [muted, setMuted] = useState(false)
+  const [fs, setFs] = useState(false)
+  const playerRef = useRef<any>(null)
 
   const next = useCallback(async () => {
-    await supabase.rpc('host_next', { p_code: code, p_token: token, p_from: playing?.id ?? null })
-    refetch()
+    setBusy(true)
+    try {
+      await supabase.rpc('host_next', { p_code: code, p_token: token, p_from: playing?.id ?? null })
+      await refetch()
+    } finally { setBusy(false) }
   }, [code, token, playing?.id, refetch])
 
   // เริ่มแล้ว ถ้าไม่มีเพลงเล่นอยู่แต่มีคนต่อคิว ให้เริ่มเพลงแรกเอง
   useEffect(() => { if (started && !playing && queued.length) next() }, [started, playing, queued.length, next])
+  useEffect(() => {
+    const on = () => setFs(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', on)
+    return () => document.removeEventListener('fullscreenchange', on)
+  }, [])
 
   async function remove(id: number) {
+    setRemoving(id)
     await supabase.rpc('host_remove', { p_code: code, p_token: token, p_id: id })
-    refetch()
+    await refetch()
+    setRemoving(null)
   }
+  function toggleMute() {
+    const p = playerRef.current
+    if (!p) return
+    if (p.isMuted()) p.unMute(); else p.mute()
+    setMuted(p.isMuted())
+  }
+  const toggleFs = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())
 
   if (!token || state === 'missing')
-    return <main className="home"><h1>เข้าห้องนี้ไม่ได้</h1><p>{state === 'missing' ? 'ไม่พบห้อง' : 'เครื่องนี้ไม่ใช่เจ้าของห้อง'} กลับไปสร้างห้องใหม่ได้เลย</p><Link to="/"><button className="hot">กลับหน้าแรก</button></Link></main>
+    return (
+      <main className="empty-page">
+        <Sticker n="question" h={150} className="bob" />
+        <h1>เข้าห้องนี้ไม่ได้</h1>
+        <p>{state === 'missing' ? 'ไม่พบห้องนี้' : 'เครื่องนี้ไม่ใช่เจ้าของห้อง'} กลับไปสร้างห้องใหม่ได้เลย</p>
+        <Link to="/"><button className="hot">กลับหน้าแรก</button></Link>
+      </main>
+    )
+  if (state === 'loading') return <Loader text="กำลังเตรียมห้อง" />
 
   return (
     <main className="host">
+      <header className="bar">
+        <Logo />
+        <div className="bar-right">
+          <button className="round" onClick={toggleMute} disabled={!playing} aria-label={muted ? 'เปิดเสียง' : 'ปิดเสียง'}><Ico n={muted ? 'mute' : 'volume'} /></button>
+          <button className="round" onClick={toggleFs} aria-label={fs ? 'ออกจากเต็มจอ' : 'เต็มจอ'}><Ico n={fs ? 'exitfs' : 'full'} /></button>
+          <div className="chip">รหัสห้อง <b className="code">{code}</b></div>
+        </div>
+      </header>
+
       <section className="stage">
         <div className="screen">
-          {playing ? <Player videoId={playing.video_id} onEnd={next} /> : (
+          {playing ? <Player videoId={playing.video_id} onEnd={next} apiRef={playerRef} /> : (
             <div className="frame idle">
-              <h1>{queued.length ? 'พร้อมเล่นเพลงแรก' : 'ยังไม่มีเพลงในคิว'}</h1>
-              <p>สแกน QR ทางขวาด้วยมือถือ แล้วเลือกเพลงที่อยากร้อง</p>
+              <Mascot pose="relax" h={150} className="bob" />
+              <h1>{queued.length ? 'พร้อมเล่นเพลงแรกแล้ว' : 'ยังไม่มีเพลงในคิว'}</h1>
+              <p>สแกน QR ทางขวา แล้วเลือกเพลงที่อยากร้อง</p>
             </div>
           )}
         </div>
         <div className="nowbar">
-          <div>
+          {playing ? <Eq /> : null}
+          <div className="meta">
             <div className="t">{playing?.title ?? 'รอเพลงถัดไป'}</div>
-            {playing && <div className="s">{playing.singer} กำลังร้อง</div>}
+            <div className="s">{playing ? <>{playing.singer} กำลังร้อง</> : 'คิวจะเริ่มเมื่อมีคนเลือกเพลง'}</div>
           </div>
-          {playing && <button onClick={next}><Ico n="skip" /> ข้ามเพลง</button>}
+          <span className="src"><YouTubeMark /></span>
+          {playing && <button className="pink" onClick={next} disabled={busy}>{busy ? <Spinner /> : <Ico n="skip" />} ข้ามเพลง</button>}
         </div>
-        {!started && <div className="gate"><button className="hot" onClick={() => setStarted(true)}>เริ่มคาราโอเกะ</button></div>}
+        {!started && (
+          <div className="gate">
+            <Mascot pose="sing" h={210} className="bob" />
+            <button className="hot big" onClick={() => setStarted(true)}><Ico n="play" /> เริ่มคาราโอเกะ</button>
+            <p className="s">กดหนึ่งครั้งเพื่อให้เบราว์เซอร์เล่นเสียงได้</p>
+          </div>
+        )}
       </section>
+
       <aside className="side">
-        <div className="join">
-          <div className="qr"><QRCodeSVG value={`${location.origin}/r/${code}`} size={200} /></div>
-          <div><p className="s">สแกนเพื่อเลือกเพลง หรือใส่รหัส</p><p className="code">{code}</p></div>
+        <div className="card join">
+          <div className="qr"><QRCodeSVG value={`${location.origin}/r/${code}`} size={152} /></div>
+          <div>
+            <p className="lead">สแกนเพื่อต่อคิว</p>
+            <p className="code big">{code}</p>
+            <p className="s">หรือเปิด {location.host}</p>
+          </div>
         </div>
-        <ol className="queue">
-          {queued.length === 0 && <li className="s">คิวว่าง</li>}
-          {queued.map((s, i) => (
-            <li key={s.id}>
-              <span className="pos num">{i + 1}</span>
-              <div><div className="t">{s.title}</div><div className="s">{s.singer}</div></div>
-              <button onClick={() => remove(s.id)} aria-label={`ลบ ${s.title} ออกจากคิว`}><Ico n="x" /></button>
-            </li>
-          ))}
-        </ol>
+        <div className="card"><CreditMeter credits={credits} /></div>
+        <section className="card qpanel" aria-label="คิวเพลง">
+          <h2><Sticker n="iQueue" h={32} /> คิวถัดไป <span className="count num">{queued.length}</span></h2>
+          <ol className="queue">
+            {queued.length === 0 && <li className="none"><Sticker n="musicsign" h={72} /><span className="s">ยังไม่มีใครต่อคิว</span></li>}
+            {queued.map((s, i) => (
+              <li key={s.id}>
+                <span className="pos num">{i + 1}</span>
+                <span className="th"><img src={thumb(s.video_id)} alt="" loading="lazy" /></span>
+                <div className="meta"><div className="t">{s.title}</div><div className="s who"><Avatar name={s.singer} /> {s.singer}</div></div>
+                <button className="round sm" onClick={() => remove(s.id)} disabled={removing === s.id} aria-label={`ลบ ${s.title} ออกจากคิว`}>
+                  {removing === s.id ? <Spinner size={16} /> : <Ico n="x" size={16} />}
+                </button>
+              </li>
+            ))}
+            {busy && <li aria-hidden><Skel w={28} h={28} r={14} /><Skel w={64} h={36} /><Skel h={14} /></li>}
+          </ol>
+        </section>
       </aside>
     </main>
   )

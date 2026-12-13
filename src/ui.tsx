@@ -1,0 +1,82 @@
+import { Credits, resetTimeText } from './lib'
+
+export type Pose = 'hero' | 'cheer' | 'love' | 'laptop' | 'sign' | 'sing' | 'relax' | 'peek'
+export type StickerName = 'thumbs' | 'mic' | 'play' | 'musicsign' | 'question' | 'ok' | 'no' | 'warn' | 'tip' | 'cal' | 'heart' | 'mega' | 'iHome' | 'iMusic' | 'iQueue'
+
+export const Mascot = ({ pose, h = 160, className = '' }: { pose: Pose; h?: number; className?: string }) =>
+  <img className={`mascot ${className}`} src={`/mascot/${pose}.webp`} alt="" style={{ height: h, width: 'auto' }} />
+
+export const Sticker = ({ n, h = 72, className = '' }: { n: StickerName; h?: number; className?: string }) =>
+  <img className={`sticker ${className}`} src={`/ui/${n}.webp`} alt="" style={{ height: h, width: 'auto' }} />
+
+export const Spinner = ({ size = 20 }: { size?: number }) =>
+  <span className="spin" style={{ width: size, height: size }} role="status" aria-label="กำลังโหลด" />
+
+export const Eq = () => <span className="eq" aria-hidden><i /><i /><i /><i /></span>
+
+export const Skel = ({ w = '100%', h = 16, r = 8 }: { w?: string | number; h?: number; r?: number }) =>
+  <span className="skel" style={{ width: w, height: h, borderRadius: r }} aria-hidden />
+
+// วงแหวนหมุนรอบสติกเกอร์ ใช้เป็นหน้าโหลด
+export const Orbit = ({ n, size = 150 }: { n: StickerName; size?: number }) => (
+  <div className="orbit" style={{ width: size, height: size }} role="status" aria-label="กำลังโหลด">
+    <span className="ring" /><Sticker n={n} h={size * 0.72} className="bob" />
+  </div>
+)
+
+// ไอคอนปุ่มเล่นของ YouTube ใช้บอกแหล่งที่มาของเพลง
+export function YouTubeMark({ h = 16 }: { h?: number }) {
+  return (
+    <svg height={h} viewBox="0 0 28 20" role="img" aria-label="YouTube" style={{ flex: 'none' }}>
+      <path fill="#f03" d="M27.4 3.1A3.5 3.5 0 0 0 24.9.6C22.7 0 14 0 14 0S5.3 0 3.1.6A3.5 3.5 0 0 0 .6 3.1C0 5.3 0 10 0 10s0 4.7.6 6.9a3.5 3.5 0 0 0 2.5 2.5C5.3 20 14 20 14 20s8.7 0 10.9-.6a3.5 3.5 0 0 0 2.5-2.5C28 14.7 28 10 28 10s0-4.7-.6-6.9Z" />
+      <path fill="#fff" d="m11.2 14.3 7.2-4.3-7.2-4.3z" />
+    </svg>
+  )
+}
+
+export function Logo({ size = 26 }: { size?: number }) {
+  return (
+    <span className="logo">
+      <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+        <defs><linearGradient id="kg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#a78bfa" /><stop offset="1" stopColor="#67e8f9" /></linearGradient></defs>
+        <path d="M9 18.5V6.2L20 4v12.3" stroke="url(#kg)" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <ellipse cx="6.8" cy="18.5" rx="3" ry="2.4" fill="url(#kg)" /><ellipse cx="17.8" cy="16.3" rx="3" ry="2.4" fill="url(#kg)" />
+      </svg>
+      Karamuzz
+    </span>
+  )
+}
+
+export function Loader({ text = 'กำลังโหลด' }: { text?: string }) {
+  return (
+    <main className="loader" aria-live="polite">
+      <Orbit n="mic" size={170} />
+      <Eq />
+      <p>{text}</p>
+    </main>
+  )
+}
+
+const level = (c: Credits) => (c.remaining === 0 ? 'out' : c.remaining <= 10 ? 'low' : 'ok')
+
+export function CreditPill({ credits }: { credits: Credits | null }) {
+  if (!credits) return <Skel w={92} h={32} r={16} />
+  return <span className={`chip credit-pill ${level(credits)}`}>เครดิต <b className="num">{credits.remaining}</b></span>
+}
+
+export function CreditMeter({ credits, compact = false }: { credits: Credits | null; compact?: boolean }) {
+  if (!credits) return <div className="credit"><Skel h={18} /><Skel h={10} r={5} /></div>
+  const pct = (credits.remaining / credits.limit) * 100
+  return (
+    <div className={`credit ${level(credits)}`}>
+      <div className="credit-top">
+        <span>เครดิตค้นหาเพลงวันนี้</span>
+        <b className="num">{credits.remaining}<small> / {credits.limit}</small></b>
+      </div>
+      <div className="meter" role="progressbar" aria-label="เครดิตค้นหาเพลงที่เหลือ" aria-valuemin={0} aria-valuemax={credits.limit} aria-valuenow={credits.remaining}>
+        <i style={{ width: `${pct}%` }} />
+      </div>
+      {!compact && <p className="s">ค้นหาคำใหม่ใช้ 1 เครดิต วางลิงก์ YouTube ไม่เสียเครดิต เครดิตรีเซ็ตเวลา {resetTimeText()}</p>}
+    </div>
+  )
+}

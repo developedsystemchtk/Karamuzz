@@ -6,6 +6,7 @@ export const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.m
 export type Song = { id: number; video_id: string; title: string; singer: string; status: 'queued' | 'playing' }
 export type Result = { videoId: string; title: string; thumbnail: string; channel: string }
 
+export const thumb = (id: string) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`
 export const hostKey = (code: string) => `karaoke.host.${code}`
 
 const errors: Record<string, string> = {
@@ -16,6 +17,7 @@ const errors: Record<string, string> = {
   queue_full: 'คิวเต็มแล้ว ลองใหม่อีกครั้งภายหลัง',
   forbidden: 'ไม่มีสิทธิ์ควบคุมห้องนี้',
   quota: 'โควตาค้นหาวันนี้เต็มแล้ว ลองวางลิงก์ YouTube ของเพลงแทน',
+  no_credits: 'เครดิตค้นหาวันนี้หมดแล้ว วางลิงก์ YouTube ของเพลงแทนได้ ไม่เสียเครดิต',
   video_not_found: 'ไม่พบวิดีโอจากลิงก์นี้',
 }
 export const errText = (m?: string) => errors[Object.keys(errors).find(k => m?.includes(k)) ?? ''] ?? 'เกิดข้อผิดพลาด ลองใหม่อีกครั้ง'
@@ -61,4 +63,34 @@ export function useQueue(code: string) {
     playing: items.find(i => i.status === 'playing') ?? null,
     queued: items.filter(i => i.status === 'queued'),
   }
+}
+
+export type Credits = { limit: number; used: number; remaining: number }
+
+export function useCredits() {
+  const [credits, setCredits] = useState<Credits | null>(null)
+  const load = useCallback(async () => {
+    const { data } = await supabase.rpc('search_credits')
+    if (data) setCredits(data as Credits)
+  }, [])
+  useEffect(() => {
+    load()
+    const ch = supabase.channel('credits')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'search_usage' }, load).subscribe()
+    const t = setInterval(load, 60000)
+    return () => { supabase.removeChannel(ch); clearInterval(t) }
+  }, [load])
+  return { credits, reload: load }
+}
+
+// เครดิตรีเซ็ตเที่ยงคืนเวลา Pacific (ตามโควตา YouTube) แสดงเป็นเวลาท้องถิ่นของผู้ใช้
+export function resetTimeText(): string {
+  const now = new Date()
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Los_Angeles', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  }).formatToParts(now).map(x => [x.type, x.value]))
+  const ptAsUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second)
+  const ms = 86400000 - (ptAsUtc % 86400000)
+  return new Date(now.getTime() + ms).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.'
 }
