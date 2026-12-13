@@ -1,6 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import Ico from './Ico'
 import { Credits, resetTimeText, supabase } from './lib'
 
 export type Pose = 'hero' | 'cheer' | 'love' | 'laptop' | 'sign' | 'sing' | 'relax' | 'peek'
@@ -67,7 +66,7 @@ export function CreditPill({ credits }: { credits: Credits | null }) {
   return <span className={`chip credit-pill ${level(credits)}`}>เครดิต <b className="num">{credits.remaining}</b></span>
 }
 
-export function CreditMeter({ credits, compact = false, onTopUp }: { credits: Credits | null; compact?: boolean; onTopUp?: () => void }) {
+export function CreditMeter({ credits, compact = false }: { credits: Credits | null; compact?: boolean }) {
   if (!credits) return <div className="credit"><Skel h={18} /><Skel h={10} r={5} /></div>
   const pct = (credits.remaining / credits.limit) * 100
   return (
@@ -79,7 +78,6 @@ export function CreditMeter({ credits, compact = false, onTopUp }: { credits: Cr
       <div className="meter" role="progressbar" aria-label="เครดิตค้นหาเพลงที่เหลือ" aria-valuemin={0} aria-valuemax={credits.limit} aria-valuenow={credits.remaining}>
         <i style={{ width: `${pct}%` }} />
       </div>
-      {onTopUp && <button className="pink topup" onClick={onTopUp}><Ico n="plus" size={18} /> ขอเครดิตเพิ่ม +100</button>}
       {!compact && <p className="s">ค้นหาคำใหม่ใช้ 1 เครดิต วางลิงก์ YouTube ไม่เสียเครดิต เครดิตรีเซ็ตเวลา {resetTimeText()}</p>}
     </div>
   )
@@ -107,6 +105,10 @@ const topupErr: Record<string, string> = {
 }
 
 // กล่องขอเครดิตเพิ่ม +100 ตรวจรหัสที่ฝั่งฐานข้อมูล ไม่เก็บรหัสไว้ในโค้ดหน้าเว็บ
+export function TopUpButton({ onClick }: { onClick: () => void }) {
+  return <button className="ghost" onClick={onClick} aria-label="ขอเครดิตเพิ่ม +100" title="ขอเครดิตเพิ่ม +100">+100</button>
+}
+
 export function TopUp({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)

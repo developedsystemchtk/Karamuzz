@@ -2,7 +2,7 @@ import { MutableRefObject, useCallback, useEffect, useRef, useState } from 'reac
 import { Link, useParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import Ico from './Ico'
-import { Clock, CreditMeter, TopUp, Eq, Loader, Logo, Mascot, Orbit, Skel, Spinner, Sticker, YouTubeMark } from './ui'
+import { Clock, CreditMeter, TopUp, TopUpButton, Eq, Loader, Logo, Mascot, Orbit, Skel, Spinner, Sticker, YouTubeMark } from './ui'
 import { hostKey, saveLastRoom, supabase, thumb, useCredits, useQueue } from './lib'
 
 declare global { interface Window { YT: any; onYouTubeIframeAPIReady?: () => void } }
@@ -121,7 +121,7 @@ export default function Host() {
         <div className="bar-right">
           <button className="round" onClick={toggleMute} disabled={!playing} aria-label={muted ? 'เปิดเสียง' : 'ปิดเสียง'}><Ico n={muted ? 'mute' : 'volume'} /></button>
           <button className="round" onClick={toggleFs} aria-label={fs ? 'ออกจากเต็มจอ' : 'เต็มจอ'}><Ico n={fs ? 'exitfs' : 'full'} /></button>
-          <div className="chip">รหัสห้อง <b className="code">{code}</b></div>
+          <div className="codegroup"><div className="chip">รหัสห้อง <b className="code">{code}</b></div><TopUpButton onClick={() => setTopup(true)} /></div>
         </div>
       </header>
 
@@ -162,7 +162,7 @@ export default function Host() {
             <p className="s">หรือเปิด {location.host}</p>
           </div>
         </div>
-        <div className="card"><CreditMeter credits={credits} onTopUp={() => setTopup(true)} /></div>
+        <div className="card"><CreditMeter credits={credits} /></div>
         <section className="card qpanel" aria-label="คิวเพลง">
           <h2><Sticker n="iQueue" h={32} /> คิวถัดไป <span className="count num">{queued.length}</span></h2>
           <ol className="queue">

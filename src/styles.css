@@ -169,7 +169,6 @@ input[type=checkbox]{accent-color:var(--violet);width:18px;height:18px}
 @media(max-width:520px){.clock .date{display:none}.clock b{font-size:1.1rem}.bar-left{gap:10px}}
 
 /* top-up dialog */
-.topup{width:100%;min-height:40px;font-size:.9rem}
 .scrim{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:oklch(.1 .1 275/.75);animation:fade .25s}
 @keyframes fade{from{opacity:0}}
 .dialog{display:grid;justify-items:center;gap:12px;width:min(100%,400px);text-align:center;animation:pop2 .4s var(--ease)}
@@ -177,3 +176,7 @@ input[type=checkbox]{accent-color:var(--violet);width:18px;height:18px}
 .dialog h2{font-size:1.3rem}
 .done-box{display:grid;justify-items:center;gap:10px;padding:12px 0}
 @keyframes pop2{from{opacity:0;transform:translateY(16px) scale(.97)}}
+
+.codegroup{display:inline-flex;align-items:center;gap:2px}
+.ghost{min-height:28px;min-width:0;padding:0 8px;font-size:.75rem;background:none;border:1px solid transparent;color:var(--mute);opacity:.6}
+.ghost:hover:not(:disabled){opacity:1;filter:none;border-color:var(--line)}
