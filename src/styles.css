@@ -25,7 +25,7 @@ button.round{width:44px;padding:0;border-radius:50%;background:linear-gradient(1
 button.round.hot{background:var(--grad);box-shadow:var(--gloss),var(--glow)}
 button.round.sm{width:36px;min-width:36px;min-height:36px}
 button.round.done{background:oklch(.4 .1 155);border-color:var(--ok);color:var(--ok);box-shadow:none;opacity:1}
-input[type=text],input:not([type]){width:100%;min-height:48px;padding:0 16px;border-radius:14px;background:var(--field);border:1.5px solid var(--line);caret-color:var(--cyan)}
+input[type=text],input[type=password],input:not([type]){width:100%;min-height:48px;padding:0 16px;border-radius:14px;background:var(--field);border:1.5px solid var(--line);caret-color:var(--cyan)}
 input::placeholder{color:oklch(.7 .06 285)}
 input[type=checkbox]{accent-color:var(--violet);width:18px;height:18px}
 .num{font-variant-numeric:tabular-nums}
@@ -167,3 +167,13 @@ input[type=checkbox]{accent-color:var(--violet);width:18px;height:18px}
 .home .clock{margin-bottom:-4px}
 .resume{width:100%}
 @media(max-width:520px){.clock .date{display:none}.clock b{font-size:1.1rem}.bar-left{gap:10px}}
+
+/* top-up dialog */
+.topup{width:100%;min-height:40px;font-size:.9rem}
+.scrim{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:oklch(.1 .1 275/.75);animation:fade .25s}
+@keyframes fade{from{opacity:0}}
+.dialog{display:grid;justify-items:center;gap:12px;width:min(100%,400px);text-align:center;animation:pop2 .4s var(--ease)}
+.dialog .s{max-width:34ch}.dialog .row{width:100%}
+.dialog h2{font-size:1.3rem}
+.done-box{display:grid;justify-items:center;gap:10px;padding:12px 0}
+@keyframes pop2{from{opacity:0;transform:translateY(16px) scale(.97)}}

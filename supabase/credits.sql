@@ -22,3 +22,10 @@ begin
   end if;
   return json_build_object('ok', v_ok, 'limit', v_limit, 'used', v_used, 'remaining', greatest(v_limit - v_used, 0));
 end $$;
+
+-- ===== เติมเครดิต +100 ด้วยรหัสแอดมิน =====
+-- alter table search_usage add column bonus int not null default 0;
+-- create table admin_attempts (id bigint generated always as identity primary key, at timestamptz not null default now());
+-- alter table admin_attempts enable row level security;
+-- ตั้งรหัส: insert into app_config values ('admin_hash', encode(sha256(convert_to('<รหัสของคุณ>','utf8')),'hex')) on conflict (key) do update set value = excluded.value;
+-- (ฟังก์ชัน search_credits, use_search_credit, add_search_credits เวอร์ชันล่าสุดอยู่ใน migration credit_topup ของ Supabase)

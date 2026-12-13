@@ -1,7 +1,7 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import Ico from './Ico'
-import { Clock, CreditMeter, CreditPill, Eq, Loader, Logo, Skel, Spinner, Sticker, YouTubeMark } from './ui'
+import { Clock, CreditMeter, TopUp, CreditPill, Eq, Loader, Logo, Skel, Spinner, Sticker, YouTubeMark } from './ui'
 import { Result, errText, saveLastRoom, searchYouTube, supabase, thumb, useCredits, useQueue } from './lib'
 
 const TABS = ['search', 'queue'] as const
@@ -24,6 +24,7 @@ export default function Singer() {
   const [karaoke, setKaraoke] = useState(true)
   const [results, setResults] = useState<Result[] | null>(null)
   const [searching, setSearching] = useState(false)
+  const [topup, setTopup] = useState(false)
   const [adding, setAdding] = useState<Set<string>>(new Set())
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const nameRef = useRef<HTMLInputElement>(null)
@@ -99,7 +100,7 @@ export default function Singer() {
         </div>
         <div className={`card credit-card ${out ? 'out' : ''}`}>
           {(out || (credits && credits.remaining <= 10)) && <Sticker n="warn" h={52} />}
-          <div style={{ flex: 1 }}><CreditMeter credits={credits} />
+          <div style={{ flex: 1 }}><CreditMeter credits={credits} onTopUp={() => setTopup(true)} />
             {out && <p className="warn-text">เครดิตหมดแล้ว วางลิงก์ YouTube แทนได้ ไม่เสียเครดิต</p>}
           </div>
         </div>
@@ -151,6 +152,8 @@ export default function Singer() {
       </section>
 
       {msg && <div className={`toast ${msg.ok ? 'ok' : 'bad'}`} role="status"><Sticker n={msg.ok ? 'ok' : 'no'} h={40} />{msg.text}</div>}
+
+      <TopUp open={topup} onClose={() => setTopup(false)} onDone={reload} />
 
       <nav className="tabbar" aria-label="เมนูห้อง">
         {playing && (

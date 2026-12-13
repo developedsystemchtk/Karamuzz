@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { FormEvent, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Credits, resetTimeText } from './lib'
+import Ico from './Ico'
+import { Credits, resetTimeText, supabase } from './lib'
 
 export type Pose = 'hero' | 'cheer' | 'love' | 'laptop' | 'sign' | 'sing' | 'relax' | 'peek'
 export type StickerName = 'thumbs' | 'mic' | 'play' | 'musicsign' | 'question' | 'ok' | 'no' | 'warn' | 'tip' | 'cal' | 'heart' | 'mega' | 'iHome' | 'iMusic' | 'iQueue'
@@ -66,7 +67,7 @@ export function CreditPill({ credits }: { credits: Credits | null }) {
   return <span className={`chip credit-pill ${level(credits)}`}>เครดิต <b className="num">{credits.remaining}</b></span>
 }
 
-export function CreditMeter({ credits, compact = false }: { credits: Credits | null; compact?: boolean }) {
+export function CreditMeter({ credits, compact = false, onTopUp }: { credits: Credits | null; compact?: boolean; onTopUp?: () => void }) {
   if (!credits) return <div className="credit"><Skel h={18} /><Skel h={10} r={5} /></div>
   const pct = (credits.remaining / credits.limit) * 100
   return (
@@ -78,6 +79,7 @@ export function CreditMeter({ credits, compact = false }: { credits: Credits | n
       <div className="meter" role="progressbar" aria-label="เครดิตค้นหาเพลงที่เหลือ" aria-valuemin={0} aria-valuemax={credits.limit} aria-valuenow={credits.remaining}>
         <i style={{ width: `${pct}%` }} />
       </div>
+      {onTopUp && <button className="pink topup" onClick={onTopUp}><Ico n="plus" size={18} /> ขอเครดิตเพิ่ม +100</button>}
       {!compact && <p className="s">ค้นหาคำใหม่ใช้ 1 เครดิต วางลิงก์ YouTube ไม่เสียเครดิต เครดิตรีเซ็ตเวลา {resetTimeText()}</p>}
     </div>
   )
@@ -96,5 +98,63 @@ export function Clock() {
       <b className="num">{hm}<small aria-hidden>:{String(now.getSeconds()).padStart(2, '0')}</small></b>
       <span className="date">{now.toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short' })}</span>
     </time>
+  )
+}
+
+const topupErr: Record<string, string> = {
+  wrong_code: 'รหัสไม่ถูกต้อง',
+  locked: 'ใส่รหัสผิดหลายครั้ง รอ 10 นาทีแล้วลองใหม่',
+}
+
+// กล่องขอเครดิตเพิ่ม +100 ตรวจรหัสที่ฝั่งฐานข้อมูล ไม่เก็บรหัสไว้ในโค้ดหน้าเว็บ
+export function TopUp({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [done, setDone] = useState(false)
+  const ref = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    setCode(''); setErr(''); setDone(false)
+    setTimeout(() => ref.current?.focus(), 50)
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    addEventListener('keydown', esc)
+    return () => removeEventListener('keydown', esc)
+  }, [open, onClose])
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!code || busy) return
+    setBusy(true); setErr('')
+    const { data, error } = await supabase.rpc('add_search_credits', { p_code: code })
+    setBusy(false)
+    if (error || !data) return setErr('เชื่อมต่อไม่ได้ ลองใหม่อีกครั้ง')
+    if (!data.ok) return setErr(topupErr[data.error] ?? 'ทำรายการไม่สำเร็จ')
+    setDone(true); onDone()
+    setTimeout(onClose, 1600)
+  }
+
+  if (!open) return null
+  return (
+    <div className="scrim" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+      <form className="dialog card" role="dialog" aria-modal="true" aria-labelledby="topup-title" onSubmit={submit}>
+        {done ? (
+          <div className="done-box"><Sticker n="ok" h={96} className="bob" /><h2>เพิ่มเครดิต +100 แล้ว</h2></div>
+        ) : (
+          <>
+            <Sticker n="heart" h={72} />
+            <h2 id="topup-title">ขอเครดิตเพิ่ม +100</h2>
+            <p className="s">ใส่รหัสแอดมินเพื่อเพิ่มเครดิตค้นหาของวันนี้ เครดิตเป็นตัวนับของแอป โควตาจริงของ YouTube ยังเป็นของ Google</p>
+            <input ref={ref} type="password" value={code} onChange={e => setCode(e.target.value)} placeholder="รหัสแอดมิน" autoComplete="off" aria-label="รหัสแอดมิน" aria-invalid={!!err} />
+            {err && <p className="err" role="alert"><Sticker n="no" h={26} /> {err}</p>}
+            <div className="row">
+              <button type="button" onClick={onClose}>ยกเลิก</button>
+              <button type="submit" className="hot" disabled={!code || busy} style={{ flex: 1 }}>{busy ? <><Spinner /> กำลังตรวจรหัส</> : 'ยืนยัน'}</button>
+            </div>
+          </>
+        )}
+      </form>
+    </div>
   )
 }
