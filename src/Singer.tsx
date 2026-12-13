@@ -1,7 +1,7 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import Ico from './Ico'
-import { Clock, CreditMeter, TopUp, TopUpButton, CreditPill, Eq, Loader, Logo, Skel, Spinner, Sticker, YouTubeMark } from './ui'
+import { Clock, CreditMeter, TopUp, TopUpButton, CreditPill, EmptyVideo, Eq, Loader, Logo, Skel, Spinner, Sticker, YouTubeMark } from './ui'
 import { Result, errText, saveLastRoom, searchYouTube, supabase, thumb, useCredits, useQueue } from './lib'
 
 const TABS = ['search', 'queue'] as const
