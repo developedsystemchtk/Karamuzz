@@ -2,7 +2,7 @@ import { MutableRefObject, useCallback, useEffect, useRef, useState } from 'reac
 import { Link, useParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import Ico from './Ico'
-import { Clock, CreditMeter, TopUp, TopUpButton, Eq, Loader, Logo, Mascot, Orbit, Skel, Spinner, Sticker, YouTubeMark } from './ui'
+import { Clock, CreditMeter, TopUp, TopUpButton, EmptyVideo, Eq, Loader, Logo, Mascot, Orbit, Skel, Spinner, Sticker, YouTubeMark } from './ui'
 import { hostKey, saveLastRoom, supabase, thumb, useCredits, useQueue } from './lib'
 
 declare global { interface Window { YT: any; onYouTubeIframeAPIReady?: () => void } }
@@ -129,9 +129,11 @@ export default function Host() {
         <div className="screen">
           {playing ? <Player videoId={playing.video_id} onEnd={next} apiRef={playerRef} /> : (
             <div className="frame idle">
-              <Mascot pose="relax" h={150} className="bob" />
-              <h1>{queued.length ? 'พร้อมเล่นเพลงแรกแล้ว' : 'ยังไม่มีเพลงในคิว'}</h1>
-              <p>สแกน QR ทางขวา แล้วเลือกเพลงที่อยากร้อง</p>
+              <EmptyVideo size="min(80cqh, 38cqw)" />
+              <div className="idle-text">
+                <h1>{queued.length ? 'พร้อมเล่นเพลงแรกแล้ว' : 'ยังไม่มีเพลงในคิว'}</h1>
+                <p>สแกน QR ทางขวา แล้วเลือกเพลงที่อยากร้อง</p>
+              </div>
             </div>
           )}
         </div>

@@ -132,7 +132,7 @@ export default function Singer() {
         {firstMine > 0 && <p className="mine-card"><Sticker n="heart" h={44} /> อีก {firstMine + (playing ? 1 : 0)} เพลงจะถึงคิวของคุณ</p>}
         <div className="card"><CreditMeter credits={credits} compact /></div>
         {total === 0 ? (
-          <div className="empty"><Sticker n="musicsign" h={120} className="bob" /><p>คิวยังว่าง ไปค้นหาเพลงแรกกันเลย</p></div>
+          <div className="empty"><EmptyVideo size={240} /><p>คิวยังว่าง ไปค้นหาเพลงแรกกันเลย</p></div>
         ) : (
           <ol className="list">
             {playing && (

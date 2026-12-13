@@ -160,3 +160,26 @@ export function TopUp({ open, onClose, onDone }: { open: boolean; onClose: () =>
     </div>
   )
 }
+
+const VID = '/assets/karamuzz-empty-queue-loop-12s'
+const POSTER = '/assets/karamuzz-empty-queue-poster.webp'
+
+// มาสคอตเต้นวนสำหรับสถานะรอเพลง/คิวว่าง ถ้าผู้ใช้ตั้งลดการเคลื่อนไหว จะแสดงภาพนิ่งแทน
+export function EmptyVideo({ size = 260 }: { size?: number | string }) {
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const ref = (el: HTMLVideoElement | null) => { // React ไม่ใส่ attribute muted ให้ จึงตั้งเองเพื่อให้เล่นอัตโนมัติได้บน iOS
+    if (!el) return
+    el.muted = true
+    el.play().catch(() => {})
+  }
+  return (
+    <div className="empty-mascot" style={{ width: size }} aria-hidden>
+      {still ? <img src={POSTER} alt="" /> : (
+        <video ref={ref} autoPlay muted loop playsInline preload="auto" poster={POSTER} disablePictureInPicture tabIndex={-1}>
+          <source src={`${VID}.webm`} type="video/webm" />
+          <source src={`${VID}.mp4`} type="video/mp4" />
+        </video>
+      )}
+    </div>
+  )
+}
