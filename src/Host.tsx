@@ -2,8 +2,8 @@ import { MutableRefObject, useCallback, useEffect, useRef, useState } from 'reac
 import { Link, useParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import Ico from './Ico'
-import { CreditMeter, Eq, Loader, Logo, Mascot, Orbit, Skel, Spinner, Sticker, YouTubeMark } from './ui'
-import { hostKey, supabase, thumb, useCredits, useQueue } from './lib'
+import { Clock, CreditMeter, Eq, Loader, Logo, Mascot, Orbit, Skel, Spinner, Sticker, YouTubeMark } from './ui'
+import { hostKey, saveLastRoom, supabase, thumb, useCredits, useQueue } from './lib'
 
 declare global { interface Window { YT: any; onYouTubeIframeAPIReady?: () => void } }
 
@@ -70,6 +70,7 @@ export default function Host() {
   const [muted, setMuted] = useState(false)
   const [fs, setFs] = useState(false)
   const playerRef = useRef<any>(null)
+  useEffect(() => { if (token && state === 'ok') saveLastRoom({ code, role: 'host' }) }, [code, token, state])
 
   const next = useCallback(async () => {
     setBusy(true)
@@ -115,7 +116,7 @@ export default function Host() {
   return (
     <main className="host">
       <header className="bar">
-        <Logo />
+        <div className="bar-left"><Clock /><Logo /></div>
         <div className="bar-right">
           <button className="round" onClick={toggleMute} disabled={!playing} aria-label={muted ? 'เปิดเสียง' : 'ปิดเสียง'}><Ico n={muted ? 'mute' : 'volume'} /></button>
           <button className="round" onClick={toggleFs} aria-label={fs ? 'ออกจากเต็มจอ' : 'เต็มจอ'}><Ico n={fs ? 'exitfs' : 'full'} /></button>

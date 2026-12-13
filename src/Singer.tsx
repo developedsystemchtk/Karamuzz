@@ -1,8 +1,8 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import Ico from './Ico'
-import { CreditMeter, CreditPill, Eq, Loader, Logo, Skel, Spinner, Sticker, YouTubeMark } from './ui'
-import { Result, errText, searchYouTube, supabase, thumb, useCredits, useQueue } from './lib'
+import { Clock, CreditMeter, CreditPill, Eq, Loader, Logo, Skel, Spinner, Sticker, YouTubeMark } from './ui'
+import { Result, errText, saveLastRoom, searchYouTube, supabase, thumb, useCredits, useQueue } from './lib'
 
 const TABS = ['search', 'queue'] as const
 type Tab = (typeof TABS)[number]
@@ -27,6 +27,7 @@ export default function Singer() {
   const [adding, setAdding] = useState<Set<string>>(new Set())
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const nameRef = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (state === 'ok') saveLastRoom({ code, role: 'singer' }) }, [code, state])
 
   useEffect(() => {
     if (!msg) return
@@ -78,7 +79,7 @@ export default function Singer() {
   return (
     <div className="singer">
       <header className="bar">
-        <Logo />
+        <div className="bar-left"><Clock /><Logo /></div>
         <div className="bar-right"><CreditPill credits={credits} /><div className="chip">ห้อง <b className="code">{code}</b></div></div>
       </header>
 

@@ -94,3 +94,23 @@ export function resetTimeText(): string {
   const ms = 86400000 - (ptAsUtc % 86400000)
   return new Date(now.getTime() + ms).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.'
 }
+
+export function useInstall() {
+  const [evt, setEvt] = useState<any>(null)
+  const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true
+  const [installed, setInstalled] = useState(standalone)
+  useEffect(() => {
+    const on = (e: Event) => { e.preventDefault(); setEvt(e) }
+    const done = () => { setEvt(null); setInstalled(true) }
+    addEventListener('beforeinstallprompt', on); addEventListener('appinstalled', done)
+    return () => { removeEventListener('beforeinstallprompt', on); removeEventListener('appinstalled', done) }
+  }, [])
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent)
+  return { installed, canInstall: !!evt, ios, install: async () => { await evt?.prompt(); setEvt(null) } }
+}
+
+export type LastRoom = { code: string; role: 'host' | 'singer' }
+export const saveLastRoom = (r: LastRoom) => localStorage.setItem('karaoke.last', JSON.stringify(r))
+export function getLastRoom(): LastRoom | null {
+  try { return JSON.parse(localStorage.getItem('karaoke.last') ?? 'null') } catch { return null }
+}

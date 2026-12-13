@@ -1,8 +1,8 @@
 import { FormEvent, useState } from 'react'
 import ReactDOM from 'react-dom/client'
-import { BrowserRouter, Route, Routes, useNavigate } from 'react-router-dom'
-import { hostKey, supabase } from './lib'
-import { Logo, Mascot, Spinner, Sticker, YouTubeMark } from './ui'
+import { BrowserRouter, Link, Route, Routes, useNavigate } from 'react-router-dom'
+import { getLastRoom, hostKey, supabase, useInstall } from './lib'
+import { Clock, Logo, Mascot, Spinner, Sticker, YouTubeMark } from './ui'
 import Ico from './Ico'
 import Host from './Host'
 import Singer from './Singer'
@@ -13,6 +13,8 @@ function Home() {
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const { installed, canInstall, ios, install } = useInstall()
+  const last = getLastRoom()
 
   async function create() {
     setBusy(true); setErr('')
@@ -26,6 +28,7 @@ function Home() {
   return (
     <main className="home">
       <div className="copy">
+        <Clock />
         <Logo size={34} />
         <h1>ร้องเพลงสนุก ต่อคิวง่ายจากมือถือ</h1>
         <p>เปิดห้องบนจอทีวี ให้เพื่อนสแกน QR แล้วเลือกเพลงจาก YouTube เข้าคิว คิวอัปเดตบนจอทันที</p>
@@ -33,6 +36,7 @@ function Home() {
           <button className="hot big" onClick={create} disabled={busy}>
             {busy ? <><Spinner /> กำลังสร้างห้อง</> : <><Ico n="plus" /> สร้างห้องคาราโอเกะ</>}
           </button>
+          {last && <Link to={last.role === 'host' ? `/host/${last.code}` : `/r/${last.code}`}><button className="pink resume">กลับเข้าห้อง <b className="code">{last.code}</b></button></Link>}
           {err && <p className="err" role="alert"><Sticker n="no" h={28} /> {err}</p>}
           <form onSubmit={join} className="row">
             <input value={code} onChange={e => setCode(e.target.value)} placeholder="มีรหัสห้องแล้ว? ใส่ที่นี่" maxLength={5} aria-label="รหัสห้อง" autoCapitalize="characters" />
@@ -44,12 +48,16 @@ function Home() {
           <li><Sticker n="iMusic" h={48} /><b>สแกน QR</b><span>เลือกเพลงจากมือถือ</span></li>
           <li><Sticker n="iQueue" h={48} /><b>ร้องตามคิว</b><span>เพลงเล่นต่อกันเอง</span></li>
         </ol>
+        {!installed && canInstall && <button onClick={install}><Ico n="plus" /> ติดตั้งแอปบนเครื่องนี้</button>}
+        {!installed && !canInstall && ios && <p className="s">iPhone/iPad: กดปุ่มแชร์ แล้วเลือก "เพิ่มไปยังหน้าจอโฮม" เพื่อติดตั้งแอป</p>}
         <p className="src"><YouTubeMark /> เพลงทั้งหมดเล่นจาก YouTube</p>
       </div>
       <div className="art"><Mascot pose="hero" h={480} className="bob" /></div>
     </main>
   )
 }
+
+if ('serviceWorker' in navigator && import.meta.env.PROD) addEventListener('load', () => navigator.serviceWorker.register('/sw.js'))
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <BrowserRouter>

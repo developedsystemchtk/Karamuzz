@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Credits, resetTimeText } from './lib'
 
 export type Pose = 'hero' | 'cheer' | 'love' | 'laptop' | 'sign' | 'sing' | 'relax' | 'peek'
@@ -36,14 +38,14 @@ export function YouTubeMark({ h = 16 }: { h?: number }) {
 
 export function Logo({ size = 26 }: { size?: number }) {
   return (
-    <span className="logo">
+    <Link to="/" className="logo" aria-label="Karamuzz กลับหน้าหลัก">
       <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
         <defs><linearGradient id="kg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#a78bfa" /><stop offset="1" stopColor="#67e8f9" /></linearGradient></defs>
         <path d="M9 18.5V6.2L20 4v12.3" stroke="url(#kg)" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
         <ellipse cx="6.8" cy="18.5" rx="3" ry="2.4" fill="url(#kg)" /><ellipse cx="17.8" cy="16.3" rx="3" ry="2.4" fill="url(#kg)" />
       </svg>
       Karamuzz
-    </span>
+    </Link>
   )
 }
 
@@ -78,5 +80,21 @@ export function CreditMeter({ credits, compact = false }: { credits: Credits | n
       </div>
       {!compact && <p className="s">ค้นหาคำใหม่ใช้ 1 เครดิต วางลิงก์ YouTube ไม่เสียเครดิต เครดิตรีเซ็ตเวลา {resetTimeText()}</p>}
     </div>
+  )
+}
+
+// นาฬิกาเวลาจริงตามเครื่อง อัปเดตทุกวินาที
+export function Clock() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 1000)
+    return () => clearInterval(t)
+  }, [])
+  const hm = now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', hour12: false })
+  return (
+    <time className="clock" dateTime={now.toISOString()}>
+      <b className="num">{hm}<small aria-hidden>:{String(now.getSeconds()).padStart(2, '0')}</small></b>
+      <span className="date">{now.toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+    </time>
   )
 }
