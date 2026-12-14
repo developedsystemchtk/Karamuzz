@@ -6,6 +6,7 @@ import { Clock, Logo, Mascot, Spinner, Sticker, YouTubeMark } from './ui'
 import Ico from './Ico'
 import Host from './Host'
 import Singer from './Singer'
+import { Privacy, Terms } from './Legal'
 import './styles.css'
 
 function Home() {
@@ -52,6 +53,7 @@ function Home() {
         {!installed && canInstall && <button onClick={install}><Ico n="plus" /> ติดตั้งแอปบนเครื่องนี้</button>}
         {!installed && !canInstall && ios && <p className="s">iPhone/iPad: กดปุ่มแชร์ แล้วเลือก "เพิ่มไปยังหน้าจอโฮม" เพื่อติดตั้งแอป</p>}
         <p className="src"><YouTubeMark /> เพลงทั้งหมดเล่นจาก YouTube</p>
+        <p className="s legal-links"><YouTubeMark h={14} /> Karamuzz uses YouTube API Services · <Link to="/privacy">นโยบายความเป็นส่วนตัว</Link> · <Link to="/terms">ข้อกำหนดการใช้งาน</Link></p>
         {online && <p className="s presence"><i className="dot" aria-hidden /> ตอนนี้มี {online.total} คนออนไลน์</p>}
       </div>
       <div className="art"><Mascot pose="hero" h={480} className="bob" /></div>
@@ -67,6 +69,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <Route path="/" element={<Home />} />
       <Route path="/host/:code" element={<Host />} />
       <Route path="/r/:code" element={<Singer />} />
+      <Route path="/privacy" element={<Privacy />} />
+      <Route path="/terms" element={<Terms />} />
     </Routes>
   </BrowserRouter>
 )
