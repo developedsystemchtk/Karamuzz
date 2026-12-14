@@ -160,6 +160,7 @@ export default function Host() {
             <Mascot pose="sing" h={210} className="bob" />
             <button className="hot big" onClick={() => setStarted(true)}><Ico n="play" /> เริ่มคาราโอเกะ</button>
             <p className="s">กดหนึ่งครั้งเพื่อให้เบราว์เซอร์เล่นเสียงได้</p>
+            <p className="s">อยากให้ไม่มีโฆษณา: เข้าสู่ระบบบัญชี YouTube Premium ในเบราว์เซอร์นี้ (ไม่ใช้โหมดไม่ระบุตัวตน)</p>
           </div>
         )}
       </section>

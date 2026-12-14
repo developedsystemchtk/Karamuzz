@@ -127,13 +127,14 @@ export function useOnline(room: string | null, role: 'home' | 'host' | 'singer')
   const [online, setOnline] = useState<{ total: number; inRoom: number } | null>(null)
   useEffect(() => {
     const ch = supabase.channel('online', { config: { presence: { key: visitorId } } })
+    // เครื่องของเจ้าของห้อง (หน้าทีวี หรือเครื่องที่ถือโทเคนของห้องนี้) ไม่นับเป็นผู้ใช้
     const sync = () => {
       const st = ch.presenceState() as Record<string, any[]>
-      const keys = Object.keys(st)
-      setOnline({ total: keys.length, inRoom: keys.filter(k => st[k].some(m => m.room === room && m.role === 'singer')).length })
+      const users = Object.keys(st).filter(k => !st[k].some(m => m.owner))
+      setOnline({ total: users.length, inRoom: users.filter(k => st[k].some(m => m.room === room && m.role === 'singer')).length })
     }
     ch.on('presence', { event: 'sync' }, sync)
-      .subscribe(async status => { if (status === 'SUBSCRIBED') await ch.track({ room, role }) })
+      .subscribe(async status => { if (status === 'SUBSCRIBED') await ch.track({ room, role, owner: role === 'host' || (!!room && !!localStorage.getItem(hostKey(room))) }) })
     return () => { supabase.removeChannel(ch) }
   }, [room, role])
   return online
