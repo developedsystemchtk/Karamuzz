@@ -12,6 +12,8 @@ const paths = {
   up: 'M12 19V5M5 12l7-7 7 7',
   down: 'M12 5v14M19 12l-7 7-7-7',
   top: 'M5 4h14M12 20V8M5 13l7-7 7 7',
+  clip: 'M9 3h6v4H9V3ZM7 5H5v16h14V5h-2',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
   play: 'M7 4.5v15l12-7.5-12-7.5Z',
 }
 export default function Ico({ n, size = 20 }: { n: keyof typeof paths; size?: number }) {

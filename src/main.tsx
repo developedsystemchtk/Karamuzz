@@ -1,7 +1,7 @@
-import { FormEvent, useState } from 'react'
+import { FormEvent, useEffect, useState } from 'react'
 import ReactDOM from 'react-dom/client'
-import { BrowserRouter, Link, Route, Routes, useNavigate } from 'react-router-dom'
-import { getLastRoom, hostKey, supabase, useInstall, useOnline } from './lib'
+import { BrowserRouter, Link, Route, Routes, useNavigate, useSearchParams } from 'react-router-dom'
+import { extractUrl, getLastRoom, hostKey, supabase, useInstall, useOnline } from './lib'
 import { Clock, Logo, Mascot, Spinner, Sticker, YouTubeMark } from './ui'
 import Ico from './Ico'
 import Host from './Host'
@@ -63,12 +63,32 @@ function Home() {
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) addEventListener('load', () => navigator.serviceWorker.register('/sw.js'))
 
+// รับลิงก์จากปุ่มแชร์ของแอป YouTube (แอปที่ติดตั้งแล้ว) แล้วส่งต่อไปห้องล่าสุด
+function ShareTarget() {
+  const nav = useNavigate()
+  const [q] = useSearchParams()
+  const shared = [q.get('url'), q.get('text'), q.get('title')].map(v => extractUrl(v ?? '')).find(v => /youtu/.test(v)) ?? ''
+  const last = getLastRoom()
+  useEffect(() => {
+    if (last && shared) nav(`/r/${last.code}?link=${encodeURIComponent(shared)}`, { replace: true })
+  }, [])
+  return (
+    <main className="empty-page">
+      <Sticker n="question" h={140} className="bob" />
+      <h1>{shared ? 'ยังไม่ได้เข้าห้อง' : 'ไม่พบลิงก์ YouTube'}</h1>
+      <p>{shared ? 'สแกน QR ของห้องก่อน แล้วแชร์เพลงอีกครั้ง' : 'ลองแชร์ลิงก์ของวิดีโอจากแอป YouTube อีกครั้ง'}</p>
+      <Link to="/"><button className="hot">ไปหน้าแรก</button></Link>
+    </main>
+  )
+}
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <BrowserRouter>
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/host/:code" element={<Host />} />
       <Route path="/r/:code" element={<Singer />} />
+      <Route path="/share" element={<ShareTarget />} />
       <Route path="/privacy" element={<Privacy />} />
       <Route path="/terms" element={<Terms />} />
     </Routes>

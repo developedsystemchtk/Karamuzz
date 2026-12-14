@@ -1,7 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 
-const ID = /^[\w-]{11}$/
-const parseId = (s: string) => ID.test(s) ? s : s.match(/(?:youtu\.be\/|v=|\/shorts\/|\/embed\/)([\w-]{11})/)?.[1] ?? null
+const parseId = (s: string) => s.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/|v\/))([\w-]{11})/)?.[1] ?? null
 const decode = (s: string) => s.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
 const SB = process.env.VITE_SUPABASE_URL
 const SBK = process.env.VITE_SUPABASE_ANON_KEY
@@ -25,6 +24,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const id = parseId(q)
     if (id) { // วางลิงก์/ไอดี: ใช้ oEmbed ไม่เสียโควตา
       const o = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}`)
+      if (o.status === 401) return res.status(403).json({ error: 'not_embeddable' })
       if (!o.ok) return res.status(404).json({ error: 'video_not_found' })
       const d = await o.json()
       return res.json({ items: [{ videoId: id, title: d.title, thumbnail: thumb(id), channel: d.author_name }] })

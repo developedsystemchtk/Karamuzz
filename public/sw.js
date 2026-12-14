@@ -1,5 +1,5 @@
 // แคชเฉพาะไฟล์ของแอปเอง ไม่แตะ /api, Supabase หรือ YouTube
-const V = 'karamuzz-v4'
+const V = 'karamuzz-v5'
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(['/', '/icon-192.png'])).then(() => self.skipWaiting()))
 })

@@ -18,6 +18,7 @@ const errors: Record<string, string> = {
   forbidden: 'ไม่มีสิทธิ์ควบคุมห้องนี้',
   quota: 'โควตาค้นหาวันนี้เต็มแล้ว ลองวางลิงก์ YouTube ของเพลงแทน',
   no_credits: 'เครดิตค้นหาวันนี้หมดแล้ว วางลิงก์ YouTube ของเพลงแทนได้ ไม่เสียเครดิต',
+  not_embeddable: 'วิดีโอนี้ไม่อนุญาตให้เล่นนอก YouTube ลองเลือกลิงก์อื่น',
   video_not_found: 'ไม่พบวิดีโอจากลิงก์นี้',
 }
 export const errText = (m?: string) => errors[Object.keys(errors).find(k => m?.includes(k)) ?? ''] ?? 'เกิดข้อผิดพลาด ลองใหม่อีกครั้ง'
@@ -157,3 +158,12 @@ export function useScans(code: string) {
   }, [code])
   return scans
 }
+
+// ---- ลิงก์ YouTube (ไม่เสียเครดิตค้นหา) ----
+export const extractUrl = (s: string) => s.match(/https?:\/\/[^\s]+/)?.[0] ?? s.trim()
+export function parseVideoId(input: string): string | null {
+  const s = input.trim()
+  if (/^[\w-]{11}$/.test(s)) return s
+  return s.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/|v\/))([\w-]{11})/)?.[1] ?? null
+}
+export const isPlaylistLink = (s: string) => /youtube\.com\/playlist/.test(s) || (/[?&]list=/.test(s) && !/[?&]v=/.test(s))

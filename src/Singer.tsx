@@ -1,11 +1,12 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import Ico from './Ico'
-import { Clock, CreditMeter, TopUp, TopUpButton, CreditPill, EmptyVideo, Eq, Loader, Logo, Skel, Spinner, Sticker, YouTubeMark } from './ui'
-import { Result, errText, saveLastRoom, searchYouTube, supabase, thumb, useCredits, useOnline, useQueue, visitorId } from './lib'
+import { Clock, CreditMeter, CreditPill, EmptyVideo, Eq, Loader, Logo, Skel, Spinner, Sticker, TopUp, TopUpButton, YouTubeMark } from './ui'
+import { Result, errText, extractUrl, isPlaylistLink, parseVideoId, saveLastRoom, searchYouTube, supabase, thumb, useCredits, useOnline, useQueue, visitorId } from './lib'
 
 const TABS = ['search', 'queue'] as const
 type Tab = (typeof TABS)[number]
+type Link = { s: 'idle' } | { s: 'loading' } | { s: 'ok'; r: Result } | { s: 'error'; err: string }
 
 const Avatar = ({ name }: { name: string }) => <span className="av" aria-hidden>{[...name][0]?.toUpperCase()}</span>
 const Rows = ({ n }: { n: number }) => (
@@ -16,21 +17,24 @@ const Rows = ({ n }: { n: number }) => (
 
 export default function Singer() {
   const code = (useParams().code ?? '').toUpperCase()
+  const [params, setParams] = useSearchParams()
   const { state, playing, queued, refetch } = useQueue(code)
   const { credits, reload } = useCredits()
   const [name, setName] = useState(() => localStorage.getItem('karaoke.name') ?? '')
   const [tab, setTab] = useState<Tab>('search')
+  const [mode, setMode] = useState<'search' | 'link'>('search')
   const [q, setQ] = useState('')
   const [karaoke, setKaraoke] = useState(true)
   const [results, setResults] = useState<Result[] | null>(null)
   const [searching, setSearching] = useState(false)
+  const [linkText, setLinkText] = useState('')
+  const [link, setLink] = useState<Link>({ s: 'idle' })
   const [topup, setTopup] = useState(false)
   const [adding, setAdding] = useState<Set<string>>(new Set())
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const nameRef = useRef<HTMLInputElement>(null)
   const online = useOnline(code, 'singer')
   useEffect(() => { if (state === 'ok') supabase.rpc('register_visit', { p_code: code, p_visitor: visitorId }) }, [code, state])
-  useEffect(() => { if (state === 'ok') saveLastRoom({ code, role: 'singer' }) }, [code, state])
 
   useEffect(() => {
     if (!msg) return
@@ -44,30 +48,63 @@ export default function Singer() {
   const total = queued.length + (playing ? 1 : 0)
   const firstMine = queued.findIndex(s => mine(s.singer))
   const out = credits?.remaining === 0
+  const low = !!credits && credits.remaining <= 10
+  const installed = matchMedia('(display-mode: standalone)').matches
+
+  // เครดิตหมดแล้ว สลับไปโหมดวางลิงก์ให้เอง (ครั้งเดียว)
+  const switched = useRef(false)
+  useEffect(() => { if (out && !switched.current) { switched.current = true; setMode('link') } }, [out])
+
+  // ลิงก์ที่ส่งมาจากปุ่มแชร์ของแอป YouTube (/share → /r/CODE?link=...)
+  useEffect(() => {
+    const shared = params.get('link')
+    if (shared && state === 'ok') { setParams({}, { replace: true }); setTab('search'); setMode('link'); resolveLink(shared) }
+  }, [state])
+
+  async function resolveLink(raw: string) {
+    const url = extractUrl(raw)
+    setLinkText(url)
+    if (!url) return setLink({ s: 'idle' })
+    if (isPlaylistLink(url)) return setLink({ s: 'error', err: 'ลิงก์เพลย์ลิสต์ยังไม่รองรับ เปิดเพลงเดียวแล้วคัดลอกลิงก์ของเพลงนั้น' })
+    const id = parseVideoId(url)
+    if (!id) return setLink({ s: 'error', err: 'นี่ไม่ใช่ลิงก์วิดีโอ YouTube' })
+    setLink({ s: 'loading' })
+    try {
+      const [r] = await searchYouTube(`https://www.youtube.com/watch?v=${id}`)
+      setLink({ s: 'ok', r })
+    } catch (err) { setLink({ s: 'error', err: errText((err as Error).message) }) }
+  }
+  async function pasteFromClipboard() {
+    try { resolveLink(await navigator.clipboard.readText()) }
+    catch { setMsg({ ok: false, text: 'เบราว์เซอร์ไม่อนุญาตให้อ่านคลิปบอร์ด กดค้างที่ช่องแล้ววางเอง' }) }
+  }
+  const clearLink = () => { setLinkText(''); setLink({ s: 'idle' }) }
 
   async function search(e: FormEvent) {
     e.preventDefault()
     const text = q.trim()
     if (!text) return
-    const isLink = /youtu/.test(text) || /^[\w-]{11}$/.test(text)
-    if (out && !isLink) return setMsg({ ok: false, text: errText('no_credits') })
+    if (/youtu/.test(text)) { setMode('link'); setQ(''); return resolveLink(text) } // พิมพ์ลิงก์ในช่องค้นหา: ไปโหมดลิงก์ ไม่เสียเครดิต
+    if (out) return setMsg({ ok: false, text: errText('no_credits') })
     setSearching(true); setMsg(null)
-    try { setResults(await searchYouTube(karaoke && !isLink ? `${text} karaoke` : text)) }
+    try { setResults(await searchYouTube(karaoke ? `${text} karaoke` : text)) }
     catch (err) { setMsg({ ok: false, text: errText((err as Error).message) }) }
     finally { setSearching(false); reload() }
   }
 
-  async function add(r: Result) {
+  async function add(r: Result): Promise<boolean> {
     const n = name.trim()
-    if (!n) { setMsg({ ok: false, text: 'ใส่ชื่อของคุณก่อนต่อคิว' }); nameRef.current?.focus(); return }
+    if (!n) { setMsg({ ok: false, text: 'ใส่ชื่อของคุณก่อนต่อคิว' }); nameRef.current?.focus(); return false }
     localStorage.setItem('karaoke.name', n)
     setAdding(s => new Set(s).add(r.videoId))
     const { error } = await supabase.rpc('add_song', { p_code: code, p_video_id: r.videoId, p_title: r.title, p_singer: n })
     setAdding(s => { const x = new Set(s); x.delete(r.videoId); return x })
-    if (error) return setMsg({ ok: false, text: errText(error.message) })
+    if (error) { setMsg({ ok: false, text: errText(error.message) }); return false }
     setMsg({ ok: true, text: `เพิ่มเข้าคิวแล้ว: ${r.title}` })
     await refetch()
+    return true
   }
+  async function addLink(r: Result) { if (await add(r)) clearLink() }
 
   function onTabKey(e: KeyboardEvent, i: number) {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
@@ -92,47 +129,102 @@ export default function Singer() {
       </label>
 
       <section id="panel-search" role="tabpanel" aria-labelledby="tab-search" hidden={tab !== 'search'} className="panel">
-        <form onSubmit={search} className="row">
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="ชื่อเพลง หรือวางลิงก์ YouTube" aria-label="ค้นหาเพลง" enterKeyHint="search" />
-          <button className="hot icon" type="submit" disabled={searching} aria-label="ค้นหา">{searching ? <Spinner /> : <Ico n="search" />}</button>
-        </form>
-        <div className="subrow">
-          <label className="check"><input type="checkbox" checked={karaoke} onChange={e => setKaraoke(e.target.checked)} /> เติมคำว่า karaoke</label>
-          <span className="src"><YouTubeMark /> ค้นหาจาก YouTube</span>
+        <div className="seg" role="group" aria-label="วิธีเลือกเพลง">
+          <button aria-pressed={mode === 'search'} onClick={() => setMode('search')}><Ico n="search" size={18} /> ค้นหาชื่อเพลง <small>1 เครดิต</small></button>
+          <button aria-pressed={mode === 'link'} onClick={() => setMode('link')}><Ico n="link" size={18} /> วางลิงก์ <small className="free">ฟรี</small></button>
         </div>
-        <div className={`card credit-card ${out ? 'out' : ''}`}>
-          {(out || (credits && credits.remaining <= 10)) && <Sticker n="warn" h={52} />}
-          <div style={{ flex: 1 }}><CreditMeter credits={credits} />
-            {out && <p className="warn-text">เครดิตหมดแล้ว วางลิงก์ YouTube แทนได้ ไม่เสียเครดิต</p>}
-          </div>
-        </div>
-        {searching && <Rows n={5} />}
-        {!searching && results === null && (
-          <div className="empty"><Sticker n="tip" h={110} className="bob" /><p>พิมพ์ชื่อเพลงหรือวางลิงก์ แล้วกดค้นหา</p></div>
-        )}
-        {!searching && results?.length === 0 && <div className="empty"><Sticker n="question" h={110} /><p>ไม่พบเพลงนี้ ลองเปลี่ยนคำค้น</p></div>}
-        {!searching && results && results.length > 0 && (
-          <ul className="list">
-            {results.map(r => {
-              const done = inQueue.has(r.videoId), pending = adding.has(r.videoId)
+
+        {mode === 'search' ? (
+          <>
+            <form onSubmit={search} className="row">
+              <input value={q} onChange={e => setQ(e.target.value)} placeholder="ชื่อเพลง หรือวางลิงก์ YouTube" aria-label="ค้นหาเพลง" enterKeyHint="search" />
+              <button className="hot icon" type="submit" disabled={searching} aria-label="ค้นหา">{searching ? <Spinner /> : <Ico n="search" />}</button>
+            </form>
+            <div className="subrow">
+              <label className="check"><input type="checkbox" checked={karaoke} onChange={e => setKaraoke(e.target.checked)} /> เติมคำว่า karaoke</label>
+              <span className="src"><YouTubeMark /> ค้นหาจาก YouTube</span>
+            </div>
+            <div className={`card credit-card ${out ? 'out' : ''}`}>
+              {(out || low) && <Sticker n="warn" h={52} />}
+              <div style={{ flex: 1 }}><CreditMeter credits={credits} />
+                {(out || low) && (
+                  <>
+                    <p className="warn-text">{out ? 'เครดิตหมดแล้ว' : 'เครดิตเหลือน้อย'} วางลิงก์แทนได้ ไม่เสียเครดิต</p>
+                    <button className="pink wide" onClick={() => setMode('link')}><Ico n="link" size={18} /> วางลิงก์แทน (ฟรี)</button>
+                  </>
+                )}
+              </div>
+            </div>
+            {searching && <Rows n={5} />}
+            {!searching && results === null && (
+              <div className="empty"><Sticker n="tip" h={110} className="bob" /><p>พิมพ์ชื่อเพลงหรือวางลิงก์ แล้วกดค้นหา</p></div>
+            )}
+            {!searching && results?.length === 0 && <div className="empty"><Sticker n="question" h={110} /><p>ไม่พบเพลงนี้ ลองเปลี่ยนคำค้น</p></div>}
+            {!searching && results && results.length > 0 && (
+              <ul className="list">
+                {results.map(r => {
+                  const done = inQueue.has(r.videoId), pending = adding.has(r.videoId)
+                  return (
+                    <li key={r.videoId} className="res">
+                      <div className="thwrap"><img src={r.thumbnail} alt="" loading="lazy" /><span className="ytb"><YouTubeMark h={12} /></span></div>
+                      <div className="meta"><div className="t2">{r.title}</div><div className="s">{r.channel}</div></div>
+                      <button className={done ? 'round done' : 'round hot'} onClick={() => add(r)} disabled={done || pending} aria-label={done ? 'อยู่ในคิวแล้ว' : `ต่อคิว ${r.title}`}>
+                        {pending ? <Spinner /> : <Ico n={done ? 'check' : 'plus'} />}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="free-note"><Sticker n="ok" h={30} /> ลิงก์ไม่เสียเครดิตค้นหา วางได้ไม่จำกัด</p>
+            <form className="row" onSubmit={e => { e.preventDefault(); resolveLink(linkText) }}>
+              <input value={linkText} onChange={e => { setLinkText(e.target.value); if (link.s !== 'idle') setLink({ s: 'idle' }) }}
+                onPaste={e => { e.preventDefault(); resolveLink(e.clipboardData.getData('text')) }}
+                placeholder="วางลิงก์ YouTube ที่นี่" aria-label="ลิงก์ YouTube" inputMode="url" autoCapitalize="none" autoCorrect="off" />
+              {linkText
+                ? <button type="button" className="round" onClick={clearLink} aria-label="ล้างลิงก์"><Ico n="x" /></button>
+                : typeof navigator.clipboard?.readText === 'function' && <button type="button" className="pink" onClick={pasteFromClipboard}><Ico n="clip" size={18} /> วาง</button>}
+            </form>
+
+            {link.s === 'loading' && (
+              <div className="card preview" aria-hidden><Skel h={180} r={12} /><Skel h={18} /><Skel w="50%" h={14} /><Skel h={52} r={26} /></div>
+            )}
+            {link.s === 'error' && <p className="err" role="alert"><Sticker n="no" h={34} /> {link.err}</p>}
+            {link.s === 'ok' && (() => {
+              const r = link.r, done = inQueue.has(r.videoId), pending = adding.has(r.videoId)
               return (
-                <li key={r.videoId} className="res">
-                  <div className="thwrap"><img src={r.thumbnail} alt="" loading="lazy" /><span className="ytb"><YouTubeMark h={12} /></span></div>
-                  <div className="meta"><div className="t2">{r.title}</div><div className="s">{r.channel}</div></div>
-                  <button className={done ? 'round done' : 'round hot'} onClick={() => add(r)} disabled={done || pending} aria-label={done ? 'อยู่ในคิวแล้ว' : `ต่อคิว ${r.title}`}>
-                    {pending ? <Spinner /> : <Ico n={done ? 'check' : 'plus'} />}
+                <div className="card preview">
+                  <div className="thwrap big"><img src={r.thumbnail} alt="" /><span className="ytb"><YouTubeMark h={14} /></span></div>
+                  <div className="t2">{r.title}</div>
+                  <div className="s">{r.channel}</div>
+                  <button className="hot big" onClick={() => addLink(r)} disabled={done || pending}>
+                    {pending ? <><Spinner /> กำลังต่อคิว</> : done ? <><Ico n="check" /> อยู่ในคิวแล้ว</> : <><Ico n="plus" /> ต่อคิว · ฟรี</>}
                   </button>
-                </li>
+                </div>
               )
-            })}
-          </ul>
+            })()}
+            {link.s === 'idle' && (
+              <div className="empty">
+                <Sticker n="tip" h={100} className="bob" />
+                <ol className="howto">
+                  <li>เปิดเพลงใน YouTube</li>
+                  <li>กดแชร์ แล้วเลือก "คัดลอกลิงก์"</li>
+                  <li>กลับมาที่นี่ กดวาง</li>
+                </ol>
+                {installed && <p className="s">แชร์จากแอป YouTube แล้วเลือก Karamuzz ได้เลย (Android)</p>}
+              </div>
+            )}
+          </>
         )}
       </section>
 
       <section id="panel-queue" role="tabpanel" aria-labelledby="tab-queue" hidden={tab !== 'queue'} className="panel">
         {firstMine === 0 && <p className="mine-card"><Sticker n="mega" h={44} /> เพลงของคุณคือเพลงถัดไป เตรียมตัวได้เลย</p>}
         {firstMine > 0 && <p className="mine-card"><Sticker n="heart" h={44} /> อีก {firstMine + (playing ? 1 : 0)} เพลงจะถึงคิวของคุณ</p>}
-        <p className="s presence"><i className="dot" aria-hidden /> ในห้องนี้ {online?.inRoom ?? "…"} คน · ออนไลน์ทั้งเว็บ {online?.total ?? "…"} คน</p>
+        <p className="s presence"><i className="dot" aria-hidden /> ในห้องนี้ {online?.inRoom ?? '…'} คน · ออนไลน์ทั้งเว็บ {online?.total ?? '…'} คน</p>
         <div className="card"><CreditMeter credits={credits} compact /></div>
         {total === 0 ? (
           <div className="empty"><EmptyVideo size={240} /><p>คิวยังว่าง ไปค้นหาเพลงแรกกันเลย</p></div>
