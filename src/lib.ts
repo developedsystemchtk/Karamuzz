@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 export const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY)
 
-export type Song = { id: number; video_id: string; title: string; singer: string; status: 'queued' | 'playing' }
+export type Song = { id: number; video_id: string; title: string; singer: string; status: 'queued' | 'playing'; pos: number }
 export type Result = { videoId: string; title: string; thumbnail: string; channel: string }
 
 export const thumb = (id: string) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`
@@ -41,8 +41,8 @@ export function useQueue(code: string) {
 
   const refetch = useCallback(async () => {
     if (!roomId) return
-    const { data } = await supabase.from('queue_items').select('id,video_id,title,singer,status')
-      .eq('room_id', roomId).in('status', ['queued', 'playing']).order('id')
+    const { data } = await supabase.from('queue_items').select('id,video_id,title,singer,status,pos')
+      .eq('room_id', roomId).in('status', ['queued', 'playing']).order('pos').order('id')
     if (data) { setItems(data as Song[]); setState('ok') }
   }, [roomId])
 
@@ -113,4 +113,46 @@ export type LastRoom = { code: string; role: 'host' | 'singer' }
 export const saveLastRoom = (r: LastRoom) => localStorage.setItem('karaoke.last', JSON.stringify(r))
 export function getLastRoom(): LastRoom | null {
   try { return JSON.parse(localStorage.getItem('karaoke.last') ?? 'null') } catch { return null }
+}
+
+// รหัสสุ่มประจำเครื่อง ใช้นับคนออนไลน์และคนสแกน ไม่เก็บชื่อหรือข้อมูลส่วนตัว
+export const visitorId = (() => {
+  let v = localStorage.getItem('karaoke.vid')
+  if (!v) { v = crypto.randomUUID(); localStorage.setItem('karaoke.vid', v) }
+  return v
+})()
+
+// จำนวนคนออนไลน์ทั้งเว็บ และคนที่อยู่ในห้องนี้ (นับเฉพาะฝั่งคนร้อง) ผ่าน Realtime Presence
+export function useOnline(room: string | null, role: 'home' | 'host' | 'singer') {
+  const [online, setOnline] = useState<{ total: number; inRoom: number } | null>(null)
+  useEffect(() => {
+    const ch = supabase.channel('online', { config: { presence: { key: visitorId } } })
+    const sync = () => {
+      const st = ch.presenceState() as Record<string, any[]>
+      const keys = Object.keys(st)
+      setOnline({ total: keys.length, inRoom: keys.filter(k => st[k].some(m => m.room === room && m.role === 'singer')).length })
+    }
+    ch.on('presence', { event: 'sync' }, sync)
+      .subscribe(async status => { if (status === 'SUBSCRIBED') await ch.track({ room, role }) })
+    return () => { supabase.removeChannel(ch) }
+  }, [room, role])
+  return online
+}
+
+// จำนวนเครื่องที่เปิดลิงก์ห้องนี้ (สแกน QR) สะสม
+export function useScans(code: string) {
+  const [scans, setScans] = useState<number | null>(null)
+  useEffect(() => {
+    const load = async () => {
+      const { data } = await supabase.from('rooms').select('scans').eq('code', code).maybeSingle()
+      if (data) setScans(data.scans)
+    }
+    load()
+    const ch = supabase.channel(`scans:${code}`)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `code=eq.${code}` }, p => setScans((p.new as { scans: number }).scans))
+      .subscribe()
+    const t = setInterval(load, 30000)
+    return () => { supabase.removeChannel(ch); clearInterval(t) }
+  }, [code])
+  return scans
 }

@@ -1,7 +1,7 @@
 import { FormEvent, useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes, useNavigate } from 'react-router-dom'
-import { getLastRoom, hostKey, supabase, useInstall } from './lib'
+import { getLastRoom, hostKey, supabase, useInstall, useOnline } from './lib'
 import { Clock, Logo, Mascot, Spinner, Sticker, YouTubeMark } from './ui'
 import Ico from './Ico'
 import Host from './Host'
@@ -15,6 +15,7 @@ function Home() {
   const [err, setErr] = useState('')
   const { installed, canInstall, ios, install } = useInstall()
   const last = getLastRoom()
+  const online = useOnline(null, 'home')
 
   async function create() {
     setBusy(true); setErr('')
@@ -51,6 +52,7 @@ function Home() {
         {!installed && canInstall && <button onClick={install}><Ico n="plus" /> ติดตั้งแอปบนเครื่องนี้</button>}
         {!installed && !canInstall && ios && <p className="s">iPhone/iPad: กดปุ่มแชร์ แล้วเลือก "เพิ่มไปยังหน้าจอโฮม" เพื่อติดตั้งแอป</p>}
         <p className="src"><YouTubeMark /> เพลงทั้งหมดเล่นจาก YouTube</p>
+        {online && <p className="s presence"><i className="dot" aria-hidden /> ตอนนี้มี {online.total} คนออนไลน์</p>}
       </div>
       <div className="art"><Mascot pose="hero" h={480} className="bob" /></div>
     </main>

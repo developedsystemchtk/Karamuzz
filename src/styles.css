@@ -114,7 +114,7 @@ input[type=checkbox]{accent-color:var(--violet);width:18px;height:18px}
 .count{margin-left:auto;padding:0 12px;border-radius:999px;background:var(--grad);font-size:.95rem;line-height:1.7}
 .queue,.list{list-style:none;padding:0;display:grid;gap:8px;align-content:start}
 .queue{overflow:auto;min-height:0}
-.queue li{display:grid;grid-template-columns:1.8rem 64px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border-radius:14px;background:var(--surface2);animation:in .5s var(--ease)}
+.queue li{display:grid;grid-template-columns:1.8rem 64px minmax(0,1fr);gap:10px;align-items:center;padding:8px 10px;border-radius:14px;background:var(--surface2);animation:in .5s var(--ease)}
 .queue li.none{grid-template-columns:1fr;justify-items:center;background:none;padding:12px}
 .th,.thwrap{position:relative;display:block;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:linear-gradient(90deg,var(--surface) 25%,oklch(.4 .13 280) 50%,var(--surface) 75%);background-size:200% 100%;animation:sh 1.3s linear infinite}
 .th img,.thwrap img{width:100%;height:100%;object-fit:cover;display:block}
@@ -188,3 +188,14 @@ input[type=checkbox]{accent-color:var(--violet);width:18px;height:18px}
 .idle .empty-mascot{max-width:628px;width:220px;margin:0}
 .idle-text{text-align:left}
 @media(max-width:520px){.idle{grid-template-columns:1fr;justify-items:center}.idle-text{text-align:center}}
+
+/* stats, presence, reorder */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px}
+.stat{display:grid;justify-items:center;gap:2px;text-align:center}
+.stat b{font:600 1.6rem/1.1 'Prompt',sans-serif;color:var(--cyan);animation:badge .4s var(--ease)}
+.stat span{font-size:.8rem;color:var(--mute)}
+.presence{display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 var(--ok);animation:ping 2s ease-out infinite}
+@keyframes ping{70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.acts{grid-column:2/-1;display:flex;gap:6px;justify-content:flex-end}
+.queue li.none{grid-template-columns:1fr}

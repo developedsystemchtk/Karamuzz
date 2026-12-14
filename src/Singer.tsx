@@ -2,7 +2,7 @@ import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import Ico from './Ico'
 import { Clock, CreditMeter, TopUp, TopUpButton, CreditPill, EmptyVideo, Eq, Loader, Logo, Skel, Spinner, Sticker, YouTubeMark } from './ui'
-import { Result, errText, saveLastRoom, searchYouTube, supabase, thumb, useCredits, useQueue } from './lib'
+import { Result, errText, saveLastRoom, searchYouTube, supabase, thumb, useCredits, useOnline, useQueue, visitorId } from './lib'
 
 const TABS = ['search', 'queue'] as const
 type Tab = (typeof TABS)[number]
@@ -28,6 +28,8 @@ export default function Singer() {
   const [adding, setAdding] = useState<Set<string>>(new Set())
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const nameRef = useRef<HTMLInputElement>(null)
+  const online = useOnline(code, 'singer')
+  useEffect(() => { if (state === 'ok') supabase.rpc('register_visit', { p_code: code, p_visitor: visitorId }) }, [code, state])
   useEffect(() => { if (state === 'ok') saveLastRoom({ code, role: 'singer' }) }, [code, state])
 
   useEffect(() => {
@@ -130,6 +132,7 @@ export default function Singer() {
       <section id="panel-queue" role="tabpanel" aria-labelledby="tab-queue" hidden={tab !== 'queue'} className="panel">
         {firstMine === 0 && <p className="mine-card"><Sticker n="mega" h={44} /> เพลงของคุณคือเพลงถัดไป เตรียมตัวได้เลย</p>}
         {firstMine > 0 && <p className="mine-card"><Sticker n="heart" h={44} /> อีก {firstMine + (playing ? 1 : 0)} เพลงจะถึงคิวของคุณ</p>}
+        <p className="s presence"><i className="dot" aria-hidden /> ในห้องนี้ {online?.inRoom ?? "…"} คน · ออนไลน์ทั้งเว็บ {online?.total ?? "…"} คน</p>
         <div className="card"><CreditMeter credits={credits} compact /></div>
         {total === 0 ? (
           <div className="empty"><EmptyVideo size={240} /><p>คิวยังว่าง ไปค้นหาเพลงแรกกันเลย</p></div>

@@ -183,3 +183,12 @@ export function EmptyVideo({ size = 260 }: { size?: number | string }) {
     </div>
   )
 }
+
+export function Stat({ label, value }: { label: string; value: number | null | undefined }) {
+  return (
+    <div className="stat">
+      {value == null ? <Skel w={36} h={26} r={6} /> : <b className="num" key={value}>{value}</b>}
+      <span>{label}</span>
+    </div>
+  )
+}

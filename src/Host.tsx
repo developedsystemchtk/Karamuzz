@@ -2,8 +2,8 @@ import { MutableRefObject, useCallback, useEffect, useRef, useState } from 'reac
 import { Link, useParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import Ico from './Ico'
-import { Clock, CreditMeter, TopUp, TopUpButton, EmptyVideo, Eq, Loader, Logo, Mascot, Orbit, Skel, Spinner, Sticker, YouTubeMark } from './ui'
-import { hostKey, saveLastRoom, supabase, thumb, useCredits, useQueue } from './lib'
+import { Clock, CreditMeter, TopUp, TopUpButton, EmptyVideo, Eq, Loader, Logo, Mascot, Orbit, Skel, Spinner, Stat, Sticker, YouTubeMark } from './ui'
+import { hostKey, saveLastRoom, supabase, thumb, useCredits, useOnline, useQueue, useScans } from './lib'
 
 declare global { interface Window { YT: any; onYouTubeIframeAPIReady?: () => void } }
 
@@ -68,6 +68,9 @@ export default function Host() {
   const [started, setStarted] = useState(false)
   const [busy, setBusy] = useState(false)
   const [removing, setRemoving] = useState<number | null>(null)
+  const [moving, setMoving] = useState<string | null>(null)
+  const online = useOnline(code, 'host')
+  const scans = useScans(code)
   const [muted, setMuted] = useState(false)
   const [fs, setFs] = useState(false)
   const playerRef = useRef<any>(null)
@@ -94,6 +97,12 @@ export default function Host() {
     await supabase.rpc('host_remove', { p_code: code, p_token: token, p_id: id })
     await refetch()
     setRemoving(null)
+  }
+  async function move(id: number, dir: 'up' | 'down' | 'top') {
+    setMoving(`${id}:${dir}`)
+    await supabase.rpc('host_move', { p_code: code, p_token: token, p_id: id, p_dir: dir })
+    await refetch()
+    setMoving(null)
   }
   function toggleMute() {
     const p = playerRef.current
@@ -164,6 +173,11 @@ export default function Host() {
             <p className="s">หรือเปิด {location.host}</p>
           </div>
         </div>
+        <div className="card stats">
+          <Stat label="ออนไลน์ทั้งเว็บ" value={online?.total} />
+          <Stat label="อยู่ในห้องนี้" value={online?.inRoom} />
+          <Stat label="สแกน QR แล้ว" value={scans} />
+        </div>
         <div className="card"><CreditMeter credits={credits} /></div>
         <section className="card qpanel" aria-label="คิวเพลง">
           <h2><Sticker n="iQueue" h={32} /> คิวถัดไป <span className="count num">{queued.length}</span></h2>
@@ -174,9 +188,14 @@ export default function Host() {
                 <span className="pos num">{i + 1}</span>
                 <span className="th"><img src={thumb(s.video_id)} alt="" loading="lazy" /></span>
                 <div className="meta"><div className="t">{s.title}</div><div className="s who"><Avatar name={s.singer} /> {s.singer}</div></div>
-                <button className="round sm" onClick={() => remove(s.id)} disabled={removing === s.id} aria-label={`ลบ ${s.title} ออกจากคิว`}>
-                  {removing === s.id ? <Spinner size={16} /> : <Ico n="x" size={16} />}
-                </button>
+                <div className="acts">
+                  <button className="round sm" onClick={() => move(s.id, 'top')} disabled={i === 0 || !!moving} aria-label={`ให้ ${s.title} เป็นเพลงถัดไป`} title="ร้องถัดไป">{moving === `${s.id}:top` ? <Spinner size={14} /> : <Ico n="top" size={16} />}</button>
+                  <button className="round sm" onClick={() => move(s.id, 'up')} disabled={i === 0 || !!moving} aria-label={`เลื่อน ${s.title} ขึ้น`} title="เลื่อนขึ้น">{moving === `${s.id}:up` ? <Spinner size={14} /> : <Ico n="up" size={16} />}</button>
+                  <button className="round sm" onClick={() => move(s.id, 'down')} disabled={i === queued.length - 1 || !!moving} aria-label={`เลื่อน ${s.title} ลง`} title="เลื่อนลง">{moving === `${s.id}:down` ? <Spinner size={14} /> : <Ico n="down" size={16} />}</button>
+                  <button className="round sm" onClick={() => remove(s.id)} disabled={removing === s.id} aria-label={`ลบ ${s.title} ออกจากคิว`} title="ลบออก">
+                    {removing === s.id ? <Spinner size={14} /> : <Ico n="x" size={16} />}
+                  </button>
+                </div>
               </li>
             ))}
             {busy && <li aria-hidden><Skel w={28} h={28} r={14} /><Skel w={64} h={36} /><Skel h={14} /></li>}

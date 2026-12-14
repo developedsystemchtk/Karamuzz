@@ -9,6 +9,9 @@ const paths = {
   mute: 'M11 5 6 9H3v6h3l5 4V5ZM22 9l-6 6M16 9l6 6',
   full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
   exitfs: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
+  up: 'M12 19V5M5 12l7-7 7 7',
+  down: 'M12 5v14M19 12l-7 7-7-7',
+  top: 'M5 4h14M12 20V8M5 13l7-7 7 7',
   play: 'M7 4.5v15l12-7.5-12-7.5Z',
 }
 export default function Ico({ n, size = 20 }: { n: keyof typeof paths; size?: number }) {
