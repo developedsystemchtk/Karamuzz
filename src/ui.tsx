@@ -192,3 +192,48 @@ export function Stat({ label, value }: { label: string; value: number | null | u
     </div>
   )
 }
+
+// กล่องใส่รหัส ใช้ตอนต่อคิวเกินโควตาต่อคน onSubmit คืนข้อความผิดพลาด หรือ null ถ้าสำเร็จ
+export function CodeDialog({ open, title, desc, onSubmit, onClose }: {
+  open: boolean; title: string; desc: string; onSubmit: (code: string) => Promise<string | null>; onClose: () => void
+}) {
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const ref = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    setCode(''); setErr(''); setBusy(false)
+    setTimeout(() => ref.current?.focus(), 50)
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    addEventListener('keydown', esc)
+    return () => removeEventListener('keydown', esc)
+  }, [open, onClose])
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!code || busy) return
+    setBusy(true); setErr('')
+    const res = await onSubmit(code)
+    setBusy(false)
+    if (res) setErr(res)
+  }
+
+  if (!open) return null
+  return (
+    <div className="scrim" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+      <form className="dialog card" role="dialog" aria-modal="true" aria-labelledby="code-title" onSubmit={submit}>
+        <Sticker n="warn" h={72} />
+        <h2 id="code-title">{title}</h2>
+        <p className="s">{desc}</p>
+        <input ref={ref} type="password" inputMode="numeric" value={code} onChange={e => setCode(e.target.value)} placeholder="รหัส" autoComplete="off" aria-label="รหัส" aria-invalid={!!err} />
+        {err && <p className="err" role="alert"><Sticker n="no" h={26} /> {err}</p>}
+        <div className="row">
+          <button type="button" onClick={onClose}>ยกเลิก</button>
+          <button type="submit" className="hot" disabled={!code || busy} style={{ flex: 1 }}>{busy ? <><Spinner /> กำลังตรวจรหัส</> : 'ยืนยัน'}</button>
+        </div>
+      </form>
+    </div>
+  )
+}

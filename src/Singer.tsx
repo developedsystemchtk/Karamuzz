@@ -1,7 +1,7 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import Ico from './Ico'
-import { Clock, CreditMeter, CreditPill, EmptyVideo, Eq, Loader, Logo, Skel, Spinner, Sticker, TopUp, TopUpButton, YouTubeMark } from './ui'
+import { Clock, CodeDialog, CreditMeter, CreditPill, EmptyVideo, Eq, Loader, Logo, Skel, Spinner, Sticker, TopUp, TopUpButton, YouTubeMark } from './ui'
 import { Result, errText, extractUrl, isPlaylistLink, parseVideoId, saveLastRoom, searchYouTube, supabase, thumb, useCredits, useOnline, useQueue, visitorId } from './lib'
 
 const TABS = ['search', 'queue'] as const
@@ -92,17 +92,40 @@ export default function Singer() {
     finally { setSearching(false); reload() }
   }
 
+  const extraCode = useRef<string | null>(null) // รหัสที่ใส่ถูกแล้ว จำไว้จนกว่าจะปิดหน้า ไม่ต้องใส่ซ้ำทุกเพลง
+  const [extra, setExtra] = useState<Result | null>(null)
+
+  async function rpcAdd(r: Result, override: string | null): Promise<{ ok: boolean; error?: string }> {
+    const { data, error } = await supabase.rpc('add_song', { p_code: code, p_video_id: r.videoId, p_title: r.title, p_singer: name.trim(), p_override: override })
+    return error ? { ok: false, error: error.message } : (data as { ok: boolean; error?: string })
+  }
   async function add(r: Result): Promise<boolean> {
     const n = name.trim()
     if (!n) { setMsg({ ok: false, text: 'ใส่ชื่อของคุณก่อนต่อคิว' }); nameRef.current?.focus(); return false }
     localStorage.setItem('karaoke.name', n)
     setAdding(s => new Set(s).add(r.videoId))
-    const { error } = await supabase.rpc('add_song', { p_code: code, p_video_id: r.videoId, p_title: r.title, p_singer: n })
+    const res = await rpcAdd(r, extraCode.current)
     setAdding(s => { const x = new Set(s); x.delete(r.videoId); return x })
-    if (error) { setMsg({ ok: false, text: errText(error.message) }); return false }
+    if (!res.ok) {
+      if (res.error === 'singer_limit') { setExtra(r); return false } // ครบ 5 เพลง: ขอรหัสเพื่อต่อเพิ่ม
+      if (res.error === 'wrong_code') extraCode.current = null
+      setMsg({ ok: false, text: errText(res.error) })
+      return false
+    }
     setMsg({ ok: true, text: `เพิ่มเข้าคิวแล้ว: ${r.title}` })
     await refetch()
     return true
+  }
+  async function submitExtra(code: string): Promise<string | null> {
+    if (!extra) return null
+    const res = await rpcAdd(extra, code)
+    if (!res.ok) return errText(res.error)
+    extraCode.current = code
+    setMsg({ ok: true, text: `เพิ่มเข้าคิวแล้ว: ${extra.title}` })
+    if (link.s === 'ok' && link.r.videoId === extra.videoId) clearLink()
+    setExtra(null)
+    await refetch()
+    return null
   }
   async function addLink(r: Result) { if (await add(r)) clearLink() }
 
@@ -248,6 +271,7 @@ export default function Singer() {
 
       {msg && <div className={`toast ${msg.ok ? 'ok' : 'bad'}`} role="status"><Sticker n={msg.ok ? 'ok' : 'no'} h={40} />{msg.text}</div>}
 
+      <CodeDialog open={!!extra} title="ต่อคิวครบ 5 เพลงแล้ว" desc="ใส่รหัสเพื่อต่อคิวเพิ่มเกินโควตาต่อคน" onSubmit={submitExtra} onClose={() => setExtra(null)} />
       <TopUp open={topup} onClose={() => setTopup(false)} onDone={reload} />
 
       <nav className="tabbar" aria-label="เมนูห้อง">

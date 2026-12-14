@@ -12,7 +12,9 @@ export const hostKey = (code: string) => `karaoke.host.${code}`
 const errors: Record<string, string> = {
   room_not_found: 'ไม่พบห้องนี้',
   bad_input: 'ข้อมูลไม่ถูกต้อง',
-  singer_limit: 'คุณต่อคิวได้สูงสุด 3 เพลงพร้อมกัน รอให้เพลงของคุณขึ้นก่อนนะ',
+  singer_limit: 'คุณต่อคิวครบ 5 เพลงแล้ว',
+  wrong_code: 'รหัสไม่ถูกต้อง',
+  locked: 'ใส่รหัสผิดหลายครั้ง รอสักครู่แล้วลองใหม่',
   duplicate: 'เพลงนี้อยู่ในคิวแล้ว',
   queue_full: 'คิวเต็มแล้ว ลองใหม่อีกครั้งภายหลัง',
   forbidden: 'ไม่มีสิทธิ์ควบคุมห้องนี้',
