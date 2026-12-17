@@ -78,9 +78,10 @@ const terms = (l: Lang): Doc => l === 'en' ? {
 
 function Doc({ kind }: { kind: 'privacy' | 'terms' }) {
   const [lang, setLang] = useState<Lang>('en')
+  const wide = new URLSearchParams(location.search).has('shot') // ?shot=1 จัดสองคอลัมน์ ถ่ายภาพหลักฐานให้พอดีหนึ่งจอ
   const d = (kind === 'privacy' ? privacy : terms)(lang)
   return (
-    <main className="legal">
+    <main className={`legal${wide ? ' wide' : ''}`}>
       <header className="bar"><Logo /><div className="row"><button className={lang === 'en' ? 'hot' : ''} onClick={() => setLang('en')}>English</button><button className={lang === 'th' ? 'hot' : ''} onClick={() => setLang('th')}>ไทย</button></div></header>
       <article className="card">
         <p className="src"><YouTubeMark /> Karamuzz uses YouTube API Services</p>

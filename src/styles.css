@@ -222,3 +222,11 @@ input[type=checkbox]{accent-color:var(--violet);width:18px;height:18px}
 .preview button.big{width:100%}
 .howto{padding-left:1.2rem;text-align:left;display:grid;gap:4px;color:var(--mute)}
 button.wide{width:100%;margin-top:10px;min-height:44px}
+
+/* ?shot=1 : หน้านโยบาย/ข้อกำหนดแบบสองคอลัมน์ พอดีหนึ่งจอ สำหรับถ่ายภาพส่งฟอร์ม */
+.legal.wide{max-width:1240px;padding:8px 16px;gap:8px}
+.legal.wide article{display:block;columns:2;column-gap:36px;padding:14px 22px;font-size:.78rem;line-height:1.4}
+.legal.wide article>*{break-inside:avoid-column}
+.legal.wide h1{font-size:1.3rem;column-span:all}.legal.wide h2{font-size:.9rem;margin-top:8px}
+.legal.wide article>.src,.legal.wide article>.s{column-span:all}
+.legal.wide .bar,.legal.wide>p{display:none}
