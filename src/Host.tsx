@@ -2,7 +2,7 @@ import { MutableRefObject, useCallback, useEffect, useRef, useState } from 'reac
 import { Link, useParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import Ico from './Ico'
-import { Clock, CreditMeter, TopUp, TopUpButton, EmptyVideo, Eq, Loader, Logo, Mascot, Orbit, Skel, Spinner, Stat, Sticker, YouTubeMark } from './ui'
+import { Clock, CreditBar, TopUp, TopUpButton, EmptyVideo, Eq, Loader, Logo, Mascot, Orbit, Skel, Spinner, Stat, Sticker, YouTubeMark } from './ui'
 import { hostKey, saveLastRoom, supabase, thumb, useCredits, useOnline, useQueue, useScans } from './lib'
 
 declare global { interface Window { YT: any; onYouTubeIframeAPIReady?: () => void } }
@@ -128,6 +128,7 @@ export default function Host() {
       <header className="bar">
         <div className="bar-left"><Clock /><Logo /></div>
         <div className="bar-right">
+          <CreditBar credits={credits} />
           <button className="round" onClick={toggleMute} disabled={!playing} aria-label={muted ? 'เปิดเสียง' : 'ปิดเสียง'}><Ico n={muted ? 'mute' : 'volume'} /></button>
           <button className="round" onClick={toggleFs} aria-label={fs ? 'ออกจากเต็มจอ' : 'เต็มจอ'}><Ico n={fs ? 'exitfs' : 'full'} /></button>
           <div className="codegroup"><div className="chip">รหัสห้อง <b className="code">{code}</b></div><TopUpButton onClick={() => setTopup(true)} /></div>
@@ -179,7 +180,6 @@ export default function Host() {
           <Stat label="อยู่ในห้องนี้" value={online?.inRoom} />
           <Stat label="สแกน QR แล้ว" value={scans} />
         </div>
-        <div className="card"><CreditMeter credits={credits} /></div>
         <section className="card qpanel" aria-label="คิวเพลง">
           <h2><Sticker n="iQueue" h={32} /> คิวถัดไป <span className="count num">{queued.length}</span></h2>
           <ol className="queue">

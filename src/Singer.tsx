@@ -1,7 +1,7 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import Ico from './Ico'
-import { Clock, CodeDialog, CreditMeter, CreditPill, EmptyVideo, Eq, Loader, Logo, Skel, Spinner, Sticker, TopUp, TopUpButton, YouTubeMark } from './ui'
+import { Clock, CodeDialog, CreditBar, CreditMeter, EmptyVideo, Eq, Loader, Logo, Skel, Spinner, Sticker, TopUp, TopUpButton, YouTubeMark } from './ui'
 import { Result, errText, extractUrl, isPlaylistLink, parseVideoId, saveLastRoom, searchYouTube, supabase, thumb, useCredits, useOnline, useQueue, visitorId } from './lib'
 
 const TABS = ['search', 'queue'] as const
@@ -143,7 +143,7 @@ export default function Singer() {
     <div className="singer">
       <header className="bar">
         <div className="bar-left"><Clock /><Logo /></div>
-        <div className="bar-right"><CreditPill credits={credits} /><div className="codegroup"><div className="chip">ห้อง <b className="code">{code}</b></div><TopUpButton onClick={() => setTopup(true)} /></div></div>
+        <div className="bar-right"><CreditBar credits={credits} /><div className="codegroup"><div className="chip">ห้อง <b className="code">{code}</b></div><TopUpButton onClick={() => setTopup(true)} /></div></div>
       </header>
 
       <label className="field">
@@ -167,7 +167,7 @@ export default function Singer() {
               <label className="check"><input type="checkbox" checked={karaoke} onChange={e => setKaraoke(e.target.checked)} /> เติมคำว่า karaoke</label>
               <span className="src"><YouTubeMark /> ค้นหาจาก YouTube</span>
             </div>
-            <div className={`card credit-card ${out ? 'out' : ''}`}>
+            {(out || low) && <div className={`card credit-card ${out ? 'out' : ''}`}>
               {(out || low) && <Sticker n="warn" h={52} />}
               <div style={{ flex: 1 }}><CreditMeter credits={credits} />
                 {(out || low) && (
@@ -177,7 +177,7 @@ export default function Singer() {
                   </>
                 )}
               </div>
-            </div>
+            </div>}
             {searching && <Rows n={5} />}
             {!searching && results === null && (
               <div className="empty"><Sticker n="tip" h={110} className="bob" /><p>พิมพ์ชื่อเพลงหรือวางลิงก์ แล้วกดค้นหา</p></div>
@@ -248,7 +248,6 @@ export default function Singer() {
         {firstMine === 0 && <p className="mine-card"><Sticker n="mega" h={44} /> เพลงของคุณคือเพลงถัดไป เตรียมตัวได้เลย</p>}
         {firstMine > 0 && <p className="mine-card"><Sticker n="heart" h={44} /> อีก {firstMine + (playing ? 1 : 0)} เพลงจะถึงคิวของคุณ</p>}
         <p className="s presence"><i className="dot" aria-hidden /> ในห้องนี้ {online?.inRoom ?? '…'} คน · ออนไลน์ทั้งเว็บ {online?.total ?? '…'} คน</p>
-        <div className="card"><CreditMeter credits={credits} compact /></div>
         {total === 0 ? (
           <div className="empty"><EmptyVideo size={240} /><p>คิวยังว่าง ไปค้นหาเพลงแรกกันเลย</p></div>
         ) : (

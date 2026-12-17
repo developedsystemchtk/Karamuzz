@@ -61,9 +61,18 @@ export function Loader({ text = 'กำลังโหลด' }: { text?: string
 
 const level = (c: Credits) => (c.remaining === 0 ? 'out' : c.remaining <= 10 ? 'low' : 'ok')
 
-export function CreditPill({ credits }: { credits: Credits | null }) {
-  if (!credits) return <Skel w={92} h={32} r={16} />
-  return <span className={`chip credit-pill ${level(credits)}`}>เครดิต <b className="num">{credits.remaining}</b></span>
+// แถบเครดิตเล็ก ๆ วางบนหัวหน้าจอ ชี้เมาส์/กดค้างเพื่อดูเวลารีเซ็ต
+export function CreditBar({ credits }: { credits: Credits | null }) {
+  if (!credits) return <Skel w={150} h={30} r={15} />
+  return (
+    <div className={`creditbar ${level(credits)}`} title={`เครดิตค้นหาเพลงวันนี้ (ค้นหาใหม่ 1 ครั้ง = 1 เครดิต วางลิงก์ไม่เสีย) รีเซ็ตเวลา ${resetTimeText()}`}>
+      <span className="cb-label">เครดิต</span>
+      <div className="cb-track" role="progressbar" aria-label="เครดิตค้นหาเพลงที่เหลือ" aria-valuemin={0} aria-valuemax={credits.limit} aria-valuenow={credits.remaining}>
+        <i style={{ width: `${(credits.remaining / credits.limit) * 100}%` }} />
+      </div>
+      <b className="num">{credits.remaining}<small>/{credits.limit}</small></b>
+    </div>
+  )
 }
 
 export function CreditMeter({ credits, compact = false }: { credits: Credits | null; compact?: boolean }) {
