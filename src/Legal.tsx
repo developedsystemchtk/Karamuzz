@@ -28,7 +28,7 @@ const privacy = (l: Lang): Doc => l === 'en' ? {
     { h: 'Third parties and cookies', p: [
       'YouTube / Google: the embedded player may set cookies and collect data under the Google Privacy Policy. If you are signed in to YouTube Premium in the same browser you may see fewer ads, depending on your settings.',
       'Supabase (database and realtime) and Vercel (hosting) process data on our behalf.',
-      'Deezer (public API): for the random-song challenge, the title of a song already in the queue is sent to Deezer to find similar artists and songs. No personal data is sent.',
+      'Deezer (public API): for the random-song challenge, the title of a song already in the queue, or the year range and region you choose, is sent to Deezer to find similar or era-matching songs. No personal data is sent.',
       'Our app stores a few items in your browser (display name, device ID, room owner token) and caches its own static files for faster loading.'] },
     { h: 'Retention and deletion', p: [
       'All room data (rooms, queue items including video titles, display names and device IDs) is deleted automatically 30 days after the room was created. YouTube API data is not kept longer than 30 days. Search results may be cached for up to 24 hours.',
@@ -52,7 +52,7 @@ const privacy = (l: Lang): Doc => l === 'en' ? {
     { h: 'บุคคลที่สามและคุกกี้', p: [
       'YouTube / Google: ตัวเล่นฝังอาจตั้งคุกกี้และเก็บข้อมูลตามนโยบายของ Google ถ้าคุณลงชื่อเข้าใช้ YouTube Premium ในเบราว์เซอร์เดียวกัน อาจเห็นโฆษณาน้อยลงตามการตั้งค่า',
       'Supabase (ฐานข้อมูลและเรียลไทม์) และ Vercel (โฮสติ้ง) ประมวลผลข้อมูลแทนเรา',
-      'Deezer (API สาธารณะ): ฟีเจอร์ชาเลนจ์สุ่มเพลงจะส่งชื่อเพลงที่อยู่ในคิวไปที่ Deezer เพื่อหาศิลปินและเพลงที่คล้ายกัน ไม่มีการส่งข้อมูลส่วนตัว',
+      'Deezer (API สาธารณะ): ฟีเจอร์ชาเลนจ์สุ่มเพลงจะส่งชื่อเพลงที่อยู่ในคิว หรือช่วงปีและประเภทที่คุณเลือก ไปที่ Deezer เพื่อหาเพลงที่คล้ายกันหรือตรงช่วงปี ไม่มีการส่งข้อมูลส่วนตัว',
       'แอปเก็บข้อมูลไม่กี่อย่างในเบราว์เซอร์ (ชื่อที่แสดง รหัสเครื่อง โทเคนเจ้าของห้อง) และแคชไฟล์ของแอปเองเพื่อให้เปิดเร็วขึ้น'] },
     { h: 'ระยะเวลาเก็บและการลบ', p: [
       'ข้อมูลห้องทั้งหมด (ห้อง คิวเพลงรวมชื่อวิดีโอ ชื่อที่แสดง และรหัสเครื่อง) ถูกลบอัตโนมัติ 30 วันหลังสร้างห้อง ข้อมูลจาก YouTube API ไม่ถูกเก็บเกิน 30 วัน ผลค้นหาอาจถูกแคชไว้สูงสุด 24 ชั่วโมง',

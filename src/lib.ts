@@ -21,6 +21,7 @@ const errors: Record<string, string> = {
   quota: 'โควตาค้นหาวันนี้เต็มแล้ว ลองวางลิงก์ YouTube ของเพลงแทน',
   no_credits: 'เครดิตค้นหาวันนี้หมดแล้ว วางลิงก์ YouTube ของเพลงแทนได้ ไม่เสียเครดิต',
   not_embeddable: 'วิดีโอนี้ไม่อนุญาตให้เล่นนอก YouTube ลองเลือกลิงก์อื่น',
+  no_era_match: 'หาเพลงช่วงปีนั้นไม่ได้ ลองขยายช่วงปี หรือเปลี่ยนเป็น "ทั้งหมด"',
   no_match: 'หาเพลงแนวใกล้เคียงกับเพลงก่อนหน้าไม่ได้ ลองสุ่มใหม่ หรือรอให้มีเพลงอื่นในคิว',
   random_failed: 'สุ่มเพลงไม่สำเร็จ ลองใหม่อีกครั้ง',
   video_not_found: 'ไม่พบวิดีโอจากลิงก์นี้',
@@ -172,11 +173,24 @@ export function parseVideoId(input: string): string | null {
 }
 export const isPlaylistLink = (s: string) => /youtube\.com\/playlist/.test(s) || (/[?&]list=/.test(s) && !/[?&]v=/.test(s))
 
-// ชาเลนจ์สุ่มเพลง: สุ่มเพลงแนวใกล้เคียงกับเพลงอ้างอิง (ใช้ 1 เครดิต)
-export type Challenge = { ref: { artist: string; title: string }; pick: { artist: string; title: string }; item: Result }
-export async function randomChallenge(title: string): Promise<Challenge> {
-  const r = await fetch(`/api/random?title=${encodeURIComponent(title)}`)
+// ชาเลนจ์สุ่มเพลง: แนวเดียวกับเพลงอ้างอิง หรือย้อนเวลาตามช่วงปี (ทั้งสองแบบใช้ 1 เครดิต)
+export type Challenge = {
+  ref?: { artist: string; title: string }
+  pick: { artist: string; title: string; year: number | null; genre: string | null; album: string | null }
+  item: Result
+}
+export type EraSettings = { from: number; to: number; region: 'all' | 'th' | 'intl' }
+export async function randomChallenge(p: { title: string } | EraSettings): Promise<Challenge> {
+  const qs = 'title' in p ? `title=${encodeURIComponent(p.title)}` : `from=${p.from}&to=${p.to}&region=${p.region}`
+  const r = await fetch(`/api/random?${qs}`)
   const body = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error(body.error ?? 'random_failed')
   return body
 }
+
+const GENRES: Record<string, string> = {
+  Pop: 'ป็อป', Rock: 'ร็อก', Dance: 'แดนซ์', 'Rap/Hip Hop': 'แร็ป/ฮิปฮอป', 'R&B': 'อาร์แอนด์บี', Alternative: 'อัลเทอร์เนทีฟ',
+  Electro: 'อิเล็กทรอนิกส์', Reggae: 'เร็กเก้', Country: 'คันทรี', Jazz: 'แจ๊ส', Classical: 'คลาสสิก', Metal: 'เมทัล',
+  Folk: 'โฟล์ก', Blues: 'บลูส์', 'Latin Music': 'ละติน', 'Asian Music': 'เพลงเอเชีย', 'Soul & Funk': 'โซล/ฟังก์', 'Films/Games': 'เพลงประกอบ',
+}
+export const genreTh = (g: string) => GENRES[g] ?? g

@@ -29,27 +29,78 @@ const clean = (t: string) => t
   .replace(/\s+/g, ' ').trim()
 const shuffle = <T,>(a: T[]) => a.map(v => [Math.random(), v] as const).sort((x, y) => x[0] - y[0]).map(x => x[1])
 
+type Detail = { year: number | null; genre: string | null; album: string | null }
+// ปีที่ออกและแนวเพลงของเพลงจาก Deezer (ล้มเหลวได้ ไม่กระทบการสุ่ม)
+async function detail(t: any): Promise<Detail> {
+  try {
+    const [tr, al] = await Promise.all([dz(`/track/${t.id}`), t.album?.id ? dz(`/album/${t.album.id}`) : Promise.resolve(null)])
+    const date = tr.release_date || al?.release_date
+    return { year: date ? Number(String(date).slice(0, 4)) : null, genre: al?.genres?.data?.[0]?.name ?? null, album: t.album?.title ?? al?.title ?? null }
+  } catch { return { year: null, genre: null, album: t.album?.title ?? null } }
+}
+
+// ชาเลนจ์ย้อนเวลา: หาเพลงจากเพลย์ลิสต์ "เพลงฮิตปี X" แล้วตรวจปีที่ออกจริงอยู่ในช่วงที่เลือก
+async function eraPick(from: number, to: number, region: string, deadline: number) {
+  const years = shuffle(Array.from({ length: to - from + 1 }, (_, i) => from + i))
+  for (const y of years) {
+    const th = [`เพลงฮิต ${y}`, `เพลงไทย ${y}`, `thai hits ${y}`]
+    const intl = [`hits ${y}`, `top hits ${y}`, `best of ${y}`]
+    const queries = shuffle(region === 'th' ? th : region === 'intl' ? intl : [...th, ...intl]).slice(0, 3)
+    for (const q of queries) {
+      if (Date.now() > deadline) return null
+      const pl = await dz(`/search/playlist?q=${encodeURIComponent(q)}&limit=10`)
+      const lists = (pl.data ?? []).filter((p: any) => p.nb_tracks >= 15 && String(p.title).includes(String(y)))
+      for (const p of shuffle<any>(lists).slice(0, 2)) {
+        if (Date.now() > deadline) return null
+        const tr = await dz(`/playlist/${p.id}/tracks?limit=100`)
+        const cands = shuffle<any>(tr.data ?? []).filter(t => t.title && t.artist?.name).slice(0, 6)
+        const details = await Promise.all(cands.map(detail))
+        const i = details.findIndex(d => d.year && d.year >= from && d.year <= to)
+        if (i >= 0) return { t: cands[i], d: details[i] }
+      }
+    }
+  }
+  return null
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Cache-Control', 'no-store') // ทุกครั้งต้องสุ่มใหม่
-  const title = clean(String(req.query.title ?? '').slice(0, 150))
-  if (!title) return res.status(400).json({ error: 'empty' })
+  const deadline = Date.now() + 8000
+  const fromQ = Number(req.query.from), toQ = Number(req.query.to)
+  const era = Number.isInteger(fromQ) && Number.isInteger(toQ)
   try {
-    // 1) หาเพลงต้นทางและศิลปิน  2) ศิลปินที่เกี่ยวข้อง  3) เพลงดังของศิลปินที่สุ่มได้
-    const found = await dz(`/search?q=${encodeURIComponent(title)}&limit=5`)
-    const seed = found.data?.[0]
-    if (!seed) return res.status(404).json({ error: 'no_match' })
-    const related = await dz(`/artist/${seed.artist.id}/related?limit=15`)
-    const artists: { id: number; name: string }[] = related.data?.length ? related.data : [seed.artist]
+    let pick: { artist: string; title: string } & Detail
+    let ref: { artist: string; title: string } | undefined
 
-    let pick: { artist: string; title: string } | null = null
-    for (const a of shuffle(artists).slice(0, 4)) {
-      const top = await dz(`/artist/${a.id}/top?limit=15`)
-      const tracks = (top.data ?? []).filter((t: any) => t.title && t.title.toLowerCase() !== String(seed.title).toLowerCase())
-      if (tracks.length) { pick = { artist: a.name, title: shuffle<any>(tracks)[0].title }; break }
+    if (era) {
+      const thisYear = new Date().getFullYear()
+      const from = Math.max(1950, Math.min(fromQ, thisYear))
+      const to = Math.max(from, Math.min(toQ, thisYear, from + 9)) // ช่วงปีไม่เกิน 10 ปี
+      const region = ['th', 'intl'].includes(String(req.query.region)) ? String(req.query.region) : 'all'
+      const found = await eraPick(from, to, region, deadline)
+      if (!found) return res.status(404).json({ error: 'no_era_match' })
+      pick = { artist: found.t.artist.name, title: found.t.title, ...found.d }
+    } else {
+      // แนวเดียวกับเพลงก่อนหน้า: เพลงต้นทาง → ศิลปินที่เกี่ยวข้อง → เพลงดังของศิลปินที่สุ่มได้
+      const title = clean(String(req.query.title ?? '').slice(0, 150))
+      if (!title) return res.status(400).json({ error: 'empty' })
+      const found = await dz(`/search?q=${encodeURIComponent(title)}&limit=5`)
+      const seed = found.data?.[0]
+      if (!seed) return res.status(404).json({ error: 'no_match' })
+      const related = await dz(`/artist/${seed.artist.id}/related?limit=15`)
+      const artists: { id: number; name: string }[] = related.data?.length ? related.data : [seed.artist]
+      let chosen: any = null
+      for (const a of shuffle(artists).slice(0, 4)) {
+        const top = await dz(`/artist/${a.id}/top?limit=15`)
+        const tracks = (top.data ?? []).filter((t: any) => t.title && t.title.toLowerCase() !== String(seed.title).toLowerCase())
+        if (tracks.length) { chosen = shuffle<any>(tracks)[0]; chosen.artist = chosen.artist ?? a; break }
+      }
+      if (!chosen) return res.status(404).json({ error: 'no_match' })
+      pick = { artist: chosen.artist.name, title: chosen.title, ...(await detail(chosen)) }
+      ref = { artist: seed.artist.name, title: seed.title }
     }
-    if (!pick) return res.status(404).json({ error: 'no_match' })
 
-    // 4) หาวิดีโอคาราโอเกะของเพลงที่สุ่มได้ (ใช้ 1 เครดิต)
+    // หาวิดีโอคาราโอเกะของเพลงที่สุ่มได้ (ใช้ 1 เครดิต)
     const c = await credit()
     if (c && !c.ok) return res.status(429).json({ error: 'no_credits' })
     const key = process.env.YOUTUBE_API_KEY
@@ -65,8 +116,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const v = d.items?.[0]
     if (!v) return res.status(404).json({ error: 'no_match' })
     res.json({
-      ref: { artist: seed.artist.name, title: seed.title },
-      pick,
+      ref, pick,
       item: { videoId: v.id.videoId, title: decode(v.snippet.title), thumbnail: `https://i.ytimg.com/vi/${v.id.videoId}/mqdefault.jpg`, channel: decode(v.snippet.channelTitle) },
     })
   } catch {

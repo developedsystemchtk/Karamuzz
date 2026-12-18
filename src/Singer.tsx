@@ -2,8 +2,12 @@ import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import Ico from './Ico'
 import { Clock, CodeDialog, CreditBar, CreditMeter, EmptyVideo, Eq, Loader, Logo, Skel, Spinner, Sticker, TopUp, TopUpButton, YouTubeMark } from './ui'
-import { Challenge, Result, errText, extractUrl, isPlaylistLink, parseVideoId, randomChallenge, saveLastRoom, searchYouTube, supabase, thumb, useCredits, useOnline, useQueue, visitorId } from './lib'
+import { Challenge, EraSettings, Result, errText, genreTh, extractUrl, isPlaylistLink, parseVideoId, randomChallenge, saveLastRoom, searchYouTube, supabase, thumb, useCredits, useOnline, useQueue, visitorId } from './lib'
 
+const THIS_YEAR = new Date().getFullYear()
+const YEARS = Array.from({ length: THIS_YEAR - 1979 }, (_, i) => THIS_YEAR - i)
+const DECADES = [{ l: '90s', f: 1990, t: 1999 }, { l: '00s', f: 2000, t: 2009 }, { l: '10s', f: 2010, t: 2019 }, { l: '20s', f: 2020, t: THIS_YEAR }]
+const REGIONS = [['all', 'ทั้งหมด'], ['th', 'เพลงไทย'], ['intl', 'เพลงสากล']] as const
 const TABS = ['search', 'queue'] as const
 type Tab = (typeof TABS)[number]
 type Link = { s: 'idle' } | { s: 'loading' } | { s: 'ok'; r: Result } | { s: 'error'; err: string }
@@ -30,6 +34,17 @@ export default function Singer() {
   const [linkText, setLinkText] = useState('')
   const [link, setLink] = useState<Link>({ s: 'idle' })
   const [topup, setTopup] = useState(false)
+  const [rmode, setRmode] = useState<'similar' | 'era'>('similar')
+  const [era, setEraState] = useState<EraSettings>(() => {
+    try { return { from: 2008, to: 2009, region: 'all', ...JSON.parse(localStorage.getItem('karaoke.era') ?? '{}') } } catch { return { from: 2008, to: 2009, region: 'all' } }
+  })
+  const setEra = (e: EraSettings) => { setEraState(e); localStorage.setItem('karaoke.era', JSON.stringify(e)); setCh({ s: 'idle' }) }
+  // เลือกปีเริ่ม/ปีสิ้นสุด ช่วงต้องไม่เกิน 10 ปี และปีเริ่มไม่เกินปีสิ้นสุด
+  const setRange = (from: number, to: number, changed: 'from' | 'to') => {
+    if (changed === 'from') { if (to < from) to = from; if (to - from > 9) to = Math.min(from + 9, THIS_YEAR) }
+    else { if (from > to) from = to; if (to - from > 9) from = to - 9 }
+    setEra({ ...era, from, to })
+  }
   const [ch, setCh] = useState<{ s: 'idle' } | { s: 'rolling' } | { s: 'ok'; c: Challenge } | { s: 'error'; err: string }>({ s: 'idle' })
   const [adding, setAdding] = useState<Set<string>>(new Set())
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
@@ -82,10 +97,10 @@ export default function Singer() {
   // เพลงอ้างอิงของชาเลนจ์: เพลงท้ายคิว ถ้าคิวว่างใช้เพลงที่กำลังเล่น
   const refSong = queued.length ? queued[queued.length - 1] : playing
   async function roll() {
-    if (!refSong || out) return
+    if (out || (rmode === 'similar' && !refSong)) return
     setCh({ s: 'rolling' })
     try {
-      const [c] = await Promise.all([randomChallenge(refSong.title), new Promise(r => setTimeout(r, 1400))]) // หน่วงให้ลุ้นเล็กน้อย
+      const [c] = await Promise.all([randomChallenge(rmode === 'era' ? era : { title: refSong!.title }), new Promise(r => setTimeout(r, 1400))]) // หน่วงให้ลุ้นเล็กน้อย
       setCh({ s: 'ok', c })
     } catch (err) { setCh({ s: 'error', err: errText((err as Error).message) }) }
     finally { reload() }
@@ -258,23 +273,52 @@ export default function Singer() {
           <>
             <div className="card challenge">
               <Ico n="dice" size={38} />
-              <div><h2>ชาเลนจ์สุ่มเพลง</h2><p className="s">สุ่มเพลงแนวใกล้เคียงกับเพลงก่อนหน้า แล้วดูว่าคุณร้องไหวไหม</p></div>
+              <div><h2>ชาเลนจ์สุ่มเพลง</h2><p className="s">สุ่มเพลงให้คุณลองร้อง แล้วดูว่าไหวไหม</p></div>
             </div>
-            {refSong
-              ? <p className="s">อ้างอิงจากเพลง: <b>{refSong.title}</b></p>
-              : <p className="s">ต้องมีเพลงในคิวก่อน จึงจะสุ่มได้</p>}
+            <div className="seg two" role="group" aria-label="รูปแบบชาเลนจ์">
+              <button aria-pressed={rmode === 'similar'} onClick={() => { setRmode('similar'); setCh({ s: 'idle' }) }}>แนวเดียวกับเพลงก่อนหน้า</button>
+              <button aria-pressed={rmode === 'era'} onClick={() => { setRmode('era'); setCh({ s: 'idle' }) }}>ย้อนเวลาเลือกปี</button>
+            </div>
+            {rmode === 'similar' ? (
+              refSong
+                ? <p className="s">อ้างอิงจากเพลง: <b>{refSong.title}</b></p>
+                : <p className="s">ต้องมีเพลงในคิวก่อน จึงจะสุ่มแบบนี้ได้ หรือลอง "ย้อนเวลาเลือกปี"</p>
+            ) : (
+              <div className="card era">
+                <div className="chips" role="group" aria-label="ช่วงปีด่วน">
+                  {DECADES.map(d => <button key={d.l} className="chip-btn" aria-pressed={era.from === d.f && era.to === d.t} onClick={() => setEra({ ...era, from: d.f, to: d.t })}>{d.l}</button>)}
+                </div>
+                <div className="yearrow">
+                  <label className="field"><span>ตั้งแต่ปี</span>
+                    <select value={era.from} onChange={e => setRange(+e.target.value, era.to, 'from')}>{YEARS.map(y => <option key={y} value={y}>{y}</option>)}</select></label>
+                  <label className="field"><span>ถึงปี</span>
+                    <select value={era.to} onChange={e => setRange(era.from, +e.target.value, 'to')}>{YEARS.map(y => <option key={y} value={y}>{y}</option>)}</select></label>
+                </div>
+                <div className="chips" role="group" aria-label="ประเภทเพลง">
+                  {REGIONS.map(([v, l]) => <button key={v} className="chip-btn" aria-pressed={era.region === v} onClick={() => setEra({ ...era, region: v })}>{l}</button>)}
+                </div>
+                <p className="s">เลือกได้ไม่เกิน 10 ปี · ปีที่แสดงอ้างอิงจากปีที่ออกอัลบั้มใน Deezer</p>
+              </div>
+            )}
             {ch.s === 'rolling' && (
-              <div className="card rolling" role="status"><span className="dice-roll"><Ico n="dice" size={72} /></span><p>กำลังสุ่มเพลง…</p><Eq /></div>
+              <div className="card rolling" role="status"><span className="dice-roll"><Ico n="dice" size={72} /></span><p>{rmode === 'era' ? 'กำลังย้อนเวลา…' : 'กำลังสุ่มเพลง…'}</p><Eq /></div>
             )}
             {ch.s === 'error' && <p className="err" role="alert"><Sticker n="no" h={34} /> {ch.err}</p>}
             {ch.s === 'ok' && (() => {
               const c = ch.c, done = inQueue.has(c.item.videoId), pending = adding.has(c.item.videoId)
+              const ago = c.pick.year ? THIS_YEAR - c.pick.year : null
               return (
                 <div className="card preview">
-                  <p className="lead">ชาเลนจ์ของคุณคือ…</p>
+                  <p className="lead">{rmode === 'era' ? 'เครื่องย้อนเวลาพาคุณไปที่…' : 'ชาเลนจ์ของคุณคือ…'}</p>
+                  {c.pick.year && <div className="yearbadge"><b className="num">{c.pick.year}</b><span>{ago ? `${ago} ปีที่แล้ว` : 'ปีนี้'}</span></div>}
                   <div className="thwrap big"><img src={c.item.thumbnail} alt="" /><span className="ytb"><YouTubeMark h={14} /></span></div>
                   <div className="t2">{c.item.title}</div>
-                  <div className="s">ศิลปิน {c.pick.artist} · แนวใกล้เคียงกับ {c.ref.artist}</div>
+                  <div className="tags">
+                    {c.pick.genre && <span className="tag">แนว {genreTh(c.pick.genre)}</span>}
+                    <span className="tag">ศิลปิน {c.pick.artist}</span>
+                    {c.pick.album && <span className="tag">อัลบั้ม {c.pick.album}</span>}
+                  </div>
+                  {c.ref && <div className="s">แนวใกล้เคียงกับ {c.ref.artist}</div>}
                   <div className="row">
                     <button className="pink" onClick={roll} disabled={out || pending}><Ico n="dice" size={18} /> สุ่มใหม่</button>
                     <button className="hot big" style={{ flex: 1 }} onClick={async () => { if (await add(c.item)) setCh({ s: 'idle' }) }} disabled={done || pending}>
@@ -285,7 +329,7 @@ export default function Singer() {
               )
             })()}
             {(ch.s === 'idle' || ch.s === 'error') && (
-              <button className="hot big wide" onClick={roll} disabled={!refSong || out}><Ico n="dice" /> สุ่มเพลงเลย! <small>(1 เครดิต)</small></button>
+              <button className="hot big wide" onClick={roll} disabled={(rmode === 'similar' && !refSong) || out}><Ico n="dice" /> {rmode === 'era' ? 'ย้อนเวลา สุ่มเลย!' : 'สุ่มเพลงเลย!'} <small>(1 เครดิต)</small></button>
             )}
             {out && <p className="warn-text">เครดิตหมดแล้ว สุ่มเพลงไม่ได้ ลองวางลิงก์แทน (ฟรี)</p>}
           </>

@@ -280,3 +280,17 @@ button.round[aria-pressed=true]{background:var(--grad);border-color:oklch(.8 .13
 .rolling{display:grid;justify-items:center;gap:12px;padding:28px;text-align:center}
 .dice-roll{display:inline-block;color:var(--cyan);animation:dice .9s ease-in-out infinite}
 @keyframes dice{0%{transform:rotate(0) translateY(0)}25%{transform:rotate(90deg) translateY(-12px)}50%{transform:rotate(180deg) translateY(0)}75%{transform:rotate(270deg) translateY(-12px)}100%{transform:rotate(360deg) translateY(0)}}
+
+/* era challenge */
+.seg.two{grid-template-columns:1fr 1fr}
+.era{display:grid;gap:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip-btn{min-height:38px;padding:0 16px;font-size:.9rem}
+.chip-btn[aria-pressed=true]{background:var(--grad);color:#fff;border-color:oklch(.8 .13 280/.5);font-weight:600}
+.yearrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+select{width:100%;min-height:48px;padding:0 12px;border-radius:14px;background:var(--field);border:1.5px solid var(--line);color:inherit;font:inherit}
+.yearbadge{display:flex;align-items:baseline;gap:10px}
+.yearbadge b{font:600 2.8rem/1 'Prompt',sans-serif;color:var(--cyan)}
+.yearbadge span{color:var(--mute)}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{padding:2px 10px;border-radius:999px;background:var(--surface2);border:1px solid var(--line);font-size:.8rem;color:var(--mute)}
