@@ -21,6 +21,8 @@ const errors: Record<string, string> = {
   quota: 'โควตาค้นหาวันนี้เต็มแล้ว ลองวางลิงก์ YouTube ของเพลงแทน',
   no_credits: 'เครดิตค้นหาวันนี้หมดแล้ว วางลิงก์ YouTube ของเพลงแทนได้ ไม่เสียเครดิต',
   not_embeddable: 'วิดีโอนี้ไม่อนุญาตให้เล่นนอก YouTube ลองเลือกลิงก์อื่น',
+  no_match: 'หาเพลงแนวใกล้เคียงกับเพลงก่อนหน้าไม่ได้ ลองสุ่มใหม่ หรือรอให้มีเพลงอื่นในคิว',
+  random_failed: 'สุ่มเพลงไม่สำเร็จ ลองใหม่อีกครั้ง',
   video_not_found: 'ไม่พบวิดีโอจากลิงก์นี้',
 }
 export const errText = (m?: string) => errors[Object.keys(errors).find(k => m?.includes(k)) ?? ''] ?? 'เกิดข้อผิดพลาด ลองใหม่อีกครั้ง'
@@ -169,3 +171,12 @@ export function parseVideoId(input: string): string | null {
   return s.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/|v\/))([\w-]{11})/)?.[1] ?? null
 }
 export const isPlaylistLink = (s: string) => /youtube\.com\/playlist/.test(s) || (/[?&]list=/.test(s) && !/[?&]v=/.test(s))
+
+// ชาเลนจ์สุ่มเพลง: สุ่มเพลงแนวใกล้เคียงกับเพลงอ้างอิง (ใช้ 1 เครดิต)
+export type Challenge = { ref: { artist: string; title: string }; pick: { artist: string; title: string }; item: Result }
+export async function randomChallenge(title: string): Promise<Challenge> {
+  const r = await fetch(`/api/random?title=${encodeURIComponent(title)}`)
+  const body = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(body.error ?? 'random_failed')
+  return body
+}

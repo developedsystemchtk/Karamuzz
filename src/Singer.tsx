@@ -2,7 +2,7 @@ import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import Ico from './Ico'
 import { Clock, CodeDialog, CreditBar, CreditMeter, EmptyVideo, Eq, Loader, Logo, Skel, Spinner, Sticker, TopUp, TopUpButton, YouTubeMark } from './ui'
-import { Result, errText, extractUrl, isPlaylistLink, parseVideoId, saveLastRoom, searchYouTube, supabase, thumb, useCredits, useOnline, useQueue, visitorId } from './lib'
+import { Challenge, Result, errText, extractUrl, isPlaylistLink, parseVideoId, randomChallenge, saveLastRoom, searchYouTube, supabase, thumb, useCredits, useOnline, useQueue, visitorId } from './lib'
 
 const TABS = ['search', 'queue'] as const
 type Tab = (typeof TABS)[number]
@@ -22,7 +22,7 @@ export default function Singer() {
   const { credits, reload } = useCredits()
   const [name, setName] = useState(() => localStorage.getItem('karaoke.name') ?? '')
   const [tab, setTab] = useState<Tab>('search')
-  const [mode, setMode] = useState<'search' | 'link'>('search')
+  const [mode, setMode] = useState<'search' | 'link' | 'random'>('search')
   const [q, setQ] = useState('')
   const [karaoke, setKaraoke] = useState(true)
   const [results, setResults] = useState<Result[] | null>(null)
@@ -30,6 +30,7 @@ export default function Singer() {
   const [linkText, setLinkText] = useState('')
   const [link, setLink] = useState<Link>({ s: 'idle' })
   const [topup, setTopup] = useState(false)
+  const [ch, setCh] = useState<{ s: 'idle' } | { s: 'rolling' } | { s: 'ok'; c: Challenge } | { s: 'error'; err: string }>({ s: 'idle' })
   const [adding, setAdding] = useState<Set<string>>(new Set())
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const nameRef = useRef<HTMLInputElement>(null)
@@ -77,6 +78,17 @@ export default function Singer() {
   async function pasteFromClipboard() {
     try { resolveLink(await navigator.clipboard.readText()) }
     catch { setMsg({ ok: false, text: 'เบราว์เซอร์ไม่อนุญาตให้อ่านคลิปบอร์ด กดค้างที่ช่องแล้ววางเอง' }) }
+  }
+  // เพลงอ้างอิงของชาเลนจ์: เพลงท้ายคิว ถ้าคิวว่างใช้เพลงที่กำลังเล่น
+  const refSong = queued.length ? queued[queued.length - 1] : playing
+  async function roll() {
+    if (!refSong || out) return
+    setCh({ s: 'rolling' })
+    try {
+      const [c] = await Promise.all([randomChallenge(refSong.title), new Promise(r => setTimeout(r, 1400))]) // หน่วงให้ลุ้นเล็กน้อย
+      setCh({ s: 'ok', c })
+    } catch (err) { setCh({ s: 'error', err: errText((err as Error).message) }) }
+    finally { reload() }
   }
   const clearLink = () => { setLinkText(''); setLink({ s: 'idle' }) }
 
@@ -153,8 +165,9 @@ export default function Singer() {
 
       <section id="panel-search" role="tabpanel" aria-labelledby="tab-search" hidden={tab !== 'search'} className="panel">
         <div className="seg" role="group" aria-label="วิธีเลือกเพลง">
-          <button aria-pressed={mode === 'search'} onClick={() => setMode('search')}><Ico n="search" size={18} /> ค้นหาชื่อเพลง <small>1 เครดิต</small></button>
+          <button aria-pressed={mode === 'search'} onClick={() => setMode('search')}><Ico n="search" size={18} /> ค้นหา <small>1 เครดิต</small></button>
           <button aria-pressed={mode === 'link'} onClick={() => setMode('link')}><Ico n="link" size={18} /> วางลิงก์ <small className="free">ฟรี</small></button>
+          <button aria-pressed={mode === 'random'} onClick={() => setMode('random')}><Ico n="dice" size={18} /> สุ่มท้าทาย <small>1 เครดิต</small></button>
         </div>
 
         {mode === 'search' ? (
@@ -200,7 +213,7 @@ export default function Singer() {
               </ul>
             )}
           </>
-        ) : (
+        ) : mode === 'link' ? (
           <>
             <p className="free-note"><Sticker n="ok" h={30} /> ลิงก์ไม่เสียเครดิตค้นหา วางได้ไม่จำกัด</p>
             <form className="row" onSubmit={e => { e.preventDefault(); resolveLink(linkText) }}>
@@ -240,6 +253,41 @@ export default function Singer() {
                 {installed && <p className="s">แชร์จากแอป YouTube แล้วเลือก Karamuzz ได้เลย (Android)</p>}
               </div>
             )}
+          </>
+        ) : (
+          <>
+            <div className="card challenge">
+              <Ico n="dice" size={38} />
+              <div><h2>ชาเลนจ์สุ่มเพลง</h2><p className="s">สุ่มเพลงแนวใกล้เคียงกับเพลงก่อนหน้า แล้วดูว่าคุณร้องไหวไหม</p></div>
+            </div>
+            {refSong
+              ? <p className="s">อ้างอิงจากเพลง: <b>{refSong.title}</b></p>
+              : <p className="s">ต้องมีเพลงในคิวก่อน จึงจะสุ่มได้</p>}
+            {ch.s === 'rolling' && (
+              <div className="card rolling" role="status"><span className="dice-roll"><Ico n="dice" size={72} /></span><p>กำลังสุ่มเพลง…</p><Eq /></div>
+            )}
+            {ch.s === 'error' && <p className="err" role="alert"><Sticker n="no" h={34} /> {ch.err}</p>}
+            {ch.s === 'ok' && (() => {
+              const c = ch.c, done = inQueue.has(c.item.videoId), pending = adding.has(c.item.videoId)
+              return (
+                <div className="card preview">
+                  <p className="lead">ชาเลนจ์ของคุณคือ…</p>
+                  <div className="thwrap big"><img src={c.item.thumbnail} alt="" /><span className="ytb"><YouTubeMark h={14} /></span></div>
+                  <div className="t2">{c.item.title}</div>
+                  <div className="s">ศิลปิน {c.pick.artist} · แนวใกล้เคียงกับ {c.ref.artist}</div>
+                  <div className="row">
+                    <button className="pink" onClick={roll} disabled={out || pending}><Ico n="dice" size={18} /> สุ่มใหม่</button>
+                    <button className="hot big" style={{ flex: 1 }} onClick={async () => { if (await add(c.item)) setCh({ s: 'idle' }) }} disabled={done || pending}>
+                      {pending ? <><Spinner /> กำลังต่อคิว</> : done ? <><Ico n="check" /> อยู่ในคิวแล้ว</> : <><Ico n="plus" /> รับชาเลนจ์</>}
+                    </button>
+                  </div>
+                </div>
+              )
+            })()}
+            {(ch.s === 'idle' || ch.s === 'error') && (
+              <button className="hot big wide" onClick={roll} disabled={!refSong || out}><Ico n="dice" /> สุ่มเพลงเลย! <small>(1 เครดิต)</small></button>
+            )}
+            {out && <p className="warn-text">เครดิตหมดแล้ว สุ่มเพลงไม่ได้ ลองวางลิงก์แทน (ฟรี)</p>}
           </>
         )}
       </section>

@@ -15,6 +15,7 @@ const paths = {
   clip: 'M9 3h6v4H9V3ZM7 5H5v16h14V5h-2',
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
   wide: 'M3 6h18v12H3V6ZM8 10h8v4H8',
+  dice: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01',
   play: 'M7 4.5v15l12-7.5-12-7.5Z',
 }
 export default function Ico({ n, size = 20 }: { n: keyof typeof paths; size?: number }) {

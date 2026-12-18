@@ -271,3 +271,12 @@ button.round[aria-pressed=true]{background:var(--grad);border-color:oklch(.8 .13
 .float-qr .qr svg{width:var(--qr);height:var(--qr);transition:width .3s var(--ease),height .3s var(--ease)}
 .float-qr .code{font-size:1.4rem}
 @media(min-width:961px){.host.theater .float-qr{display:grid}}
+
+/* random challenge */
+.seg{grid-template-columns:repeat(3,1fr)}
+.seg button{font-size:.82rem;padding:6px 4px}
+.challenge{display:flex;align-items:center;gap:12px}
+.challenge h2{font-size:1.1rem}.challenge svg{color:var(--cyan);flex:none}
+.rolling{display:grid;justify-items:center;gap:12px;padding:28px;text-align:center}
+.dice-roll{display:inline-block;color:var(--cyan);animation:dice .9s ease-in-out infinite}
+@keyframes dice{0%{transform:rotate(0) translateY(0)}25%{transform:rotate(90deg) translateY(-12px)}50%{transform:rotate(180deg) translateY(0)}75%{transform:rotate(270deg) translateY(-12px)}100%{transform:rotate(360deg) translateY(0)}}
