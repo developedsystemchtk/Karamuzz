@@ -73,6 +73,7 @@ export default function Host() {
   const scans = useScans(code)
   const [muted, setMuted] = useState(false)
   const [fs, setFs] = useState(false)
+  const [theater, setTheater] = useState(() => localStorage.getItem('karaoke.theater') === '1')
   const playerRef = useRef<any>(null)
   useEffect(() => { if (token && state === 'ok') saveLastRoom({ code, role: 'host' }) }, [code, token, state])
 
@@ -104,6 +105,9 @@ export default function Host() {
     await refetch()
     setMoving(null)
   }
+  function toggleTheater() {
+    setTheater(t => { localStorage.setItem('karaoke.theater', t ? '0' : '1'); return !t })
+  }
   function toggleMute() {
     const p = playerRef.current
     if (!p) return
@@ -124,12 +128,13 @@ export default function Host() {
   if (state === 'loading') return <Loader text="กำลังเตรียมห้อง" />
 
   return (
-    <main className="host">
+    <main className={`host${theater ? ' theater' : ''}`}>
       <header className="bar">
         <div className="bar-left"><Clock /><Logo /></div>
         <div className="bar-right">
           <CreditBar credits={credits} />
           <button className="round" onClick={toggleMute} disabled={!playing} aria-label={muted ? 'เปิดเสียง' : 'ปิดเสียง'}><Ico n={muted ? 'mute' : 'volume'} /></button>
+          <button className="round" onClick={toggleTheater} aria-pressed={theater} aria-label={theater ? 'แสดงคิวและ QR' : 'ขยายจอวิดีโอ'} title={theater ? 'แสดงคิวและ QR' : 'ขยายจอวิดีโอ (ซ่อนคิวและ QR)'}><Ico n="wide" /></button>
           <button className="round" onClick={toggleFs} aria-label={fs ? 'ออกจากเต็มจอ' : 'เต็มจอ'}><Ico n={fs ? 'exitfs' : 'full'} /></button>
           <div className="codegroup"><div className="chip">รหัสห้อง <b className="code">{code}</b></div><TopUpButton onClick={() => setTopup(true)} /></div>
         </div>

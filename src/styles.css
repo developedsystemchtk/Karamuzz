@@ -250,3 +250,17 @@ button.wide{width:100%;margin-top:10px;min-height:44px}
 .res.q{padding:14px 14px;gap:14px}
 .res.q .t2{font-size:1.05rem}
 @media(max-width:520px){.cb-label{display:none}.cb-track{width:44px}}
+
+/* bigger video: size from the real free space, slimmer chrome, theater mode */
+.screen{container-type:size}
+.frame{width:min(100cqw,calc(100cqh * 16 / 9))}
+@media(min-width:961px){
+  .host{padding:10px 16px;gap:8px 20px}
+  .host .bar{min-height:44px}
+  .nowbar{padding:6px 14px;gap:12px}
+  .nowbar .t{font-size:1.15rem}
+  .host.theater{grid-template-columns:minmax(0,1fr)}
+  .host.theater .side{display:none}
+}
+button.round[aria-pressed=true]{background:var(--grad);border-color:oklch(.8 .13 280/.6)}
+@media(max-width:960px){.screen{container-type:normal}.frame{width:100%}}
