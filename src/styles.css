@@ -264,3 +264,10 @@ button.wide{width:100%;margin-top:10px;min-height:44px}
 }
 button.round[aria-pressed=true]{background:var(--grad);border-color:oklch(.8 .13 280/.6)}
 @media(max-width:960px){.screen{container-type:normal}.frame{width:100%}}
+
+/* QR ลอยมุมขวาบนตอนขยายจอ ให้คนยังสแกนต่อคิวได้ */
+.float-qr{display:none;position:absolute;top:6px;right:6px;z-index:6;justify-items:center;gap:4px;min-height:0;padding:10px;border-radius:16px;background:var(--surface);border:1px solid var(--line);box-shadow:0 12px 32px #0009;font:inherit;line-height:1.2}
+.float-qr .qr{padding:8px}
+.float-qr .qr svg{width:var(--qr);height:var(--qr);transition:width .3s var(--ease),height .3s var(--ease)}
+.float-qr .code{font-size:1.4rem}
+@media(min-width:961px){.host.theater .float-qr{display:grid}}

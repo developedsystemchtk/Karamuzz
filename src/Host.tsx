@@ -1,4 +1,4 @@
-import { MutableRefObject, useCallback, useEffect, useRef, useState } from 'react'
+import { CSSProperties, MutableRefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import Ico from './Ico'
@@ -73,6 +73,7 @@ export default function Host() {
   const scans = useScans(code)
   const [muted, setMuted] = useState(false)
   const [fs, setFs] = useState(false)
+  const [bigQr, setBigQr] = useState(false)
   const [theater, setTheater] = useState(() => localStorage.getItem('karaoke.theater') === '1')
   const playerRef = useRef<any>(null)
   useEffect(() => { if (token && state === 'ok') saveLastRoom({ code, role: 'host' }) }, [code, token, state])
@@ -161,6 +162,14 @@ export default function Host() {
           <span className="src"><YouTubeMark /></span>
           {playing && <button className="pink" onClick={next} disabled={busy}>{busy ? <Spinner /> : <Ico n="skip" />} ข้ามเพลง</button>}
         </div>
+        {theater && (
+          <button className="float-qr" style={{ '--qr': bigQr ? '280px' : '150px' } as CSSProperties} onClick={() => setBigQr(b => !b)}
+            aria-label={bigQr ? 'ย่อ QR' : 'ขยาย QR'} title="กดเพื่อขยาย/ย่อ QR">
+            <span className="qr"><QRCodeSVG value={`${location.origin}/r/${code}`} size={160} /></span>
+            <span className="lead">สแกนเพื่อต่อคิว</span>
+            <span className="code">{code}</span>
+          </button>
+        )}
         {!started && (
           <div className="gate">
             <Mascot pose="sing" h={210} className="bob" />
