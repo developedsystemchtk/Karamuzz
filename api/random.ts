@@ -29,6 +29,14 @@ const clean = (t: string) => t
   .replace(/\s+/g, ' ').trim()
 const shuffle = <T,>(a: T[]) => a.map(v => [Math.random(), v] as const).sort((x, y) => x[0] - y[0]).map(x => x[1])
 
+// ตรวจภาษาของเพลงจากตัวอักษรไทยในชื่อเพลง/ศิลปิน/อัลบั้ม (เพลงไทยที่ใช้ชื่อภาษาอังกฤษล้วนจะไม่ถูกนับว่าเป็นเพลงไทย)
+const THAI = /[\u0E00-\u0E7F]/
+const fitsRegion = (t: any, region: string) => {
+  if (region === 'all') return true
+  const isTh = THAI.test(`${t.title} ${t.artist?.name ?? ''} ${t.album?.title ?? ''}`)
+  return region === 'th' ? isTh : !isTh
+}
+
 type Detail = { year: number | null; genre: string | null; album: string | null }
 // ปีที่ออกและแนวเพลงของเพลงจาก Deezer (ล้มเหลวได้ ไม่กระทบการสุ่ม)
 async function detail(t: any): Promise<Detail> {
@@ -43,17 +51,18 @@ async function detail(t: any): Promise<Detail> {
 async function eraPick(from: number, to: number, region: string, deadline: number) {
   const years = shuffle(Array.from({ length: to - from + 1 }, (_, i) => from + i))
   for (const y of years) {
-    const th = [`เพลงฮิต ${y}`, `เพลงไทย ${y}`, `thai hits ${y}`]
+    const be = y + 543 // เพลย์ลิสต์ไทยมักใช้ปี พ.ศ.
+    const th = [`เพลงฮิต ${y}`, `เพลงไทย ${y}`, `thai hits ${y}`, `เพลงฮิต ${be}`, `เพลงไทย ${be}`]
     const intl = [`hits ${y}`, `top hits ${y}`, `best of ${y}`]
     const queries = shuffle(region === 'th' ? th : region === 'intl' ? intl : [...th, ...intl]).slice(0, 3)
     for (const q of queries) {
       if (Date.now() > deadline) return null
       const pl = await dz(`/search/playlist?q=${encodeURIComponent(q)}&limit=10`)
-      const lists = (pl.data ?? []).filter((p: any) => p.nb_tracks >= 15 && String(p.title).includes(String(y)))
+      const lists = (pl.data ?? []).filter((p: any) => p.nb_tracks >= 15 && (String(p.title).includes(String(y)) || (region !== 'intl' && String(p.title).includes(String(be)))))
       for (const p of shuffle<any>(lists).slice(0, 2)) {
         if (Date.now() > deadline) return null
         const tr = await dz(`/playlist/${p.id}/tracks?limit=100`)
-        const cands = shuffle<any>(tr.data ?? []).filter(t => t.title && t.artist?.name).slice(0, 6)
+        const cands = shuffle<any>(tr.data ?? []).filter(t => t.title && t.artist?.name && fitsRegion(t, region)).slice(0, 6)
         const details = await Promise.all(cands.map(detail))
         const i = details.findIndex(d => d.year && d.year >= from && d.year <= to)
         if (i >= 0) return { t: cands[i], d: details[i] }
