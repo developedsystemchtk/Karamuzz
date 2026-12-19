@@ -27,6 +27,8 @@ const clean = (t: string) => t
   .replace(/[(\[【（].*?[)\]】）]/g, ' ')
   .replace(/karaoke|instrumental|official|lyrics?|music video|\bmv\b|backing track|no vocal|คาราโอเกะ|เนื้อเพลง|ซับไทย|\bhd\b|\b4k\b/gi, ' ')
   .replace(/\s+/g, ' ').trim()
+// ตัดเครื่องหมายและช่องว่างออก เพื่อเทียบว่าชื่อวิดีโอมีชื่อเพลงอยู่จริง
+const norm = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '')
 const shuffle = <T,>(a: T[]) => a.map(v => [Math.random(), v] as const).sort((x, y) => x[0] - y[0]).map(x => x[1])
 
 // ตรวจภาษาของเพลงจากตัวอักษรไทยในชื่อเพลง/ศิลปิน/อัลบั้ม (เพลงไทยที่ใช้ชื่อภาษาอังกฤษล้วนจะไม่ถูกนับว่าเป็นเพลงไทย)
@@ -130,7 +132,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (c && !c.ok) return res.status(429).json({ error: 'no_credits' })
     const key = process.env.YOUTUBE_API_KEY
     if (!key) return res.status(500).json({ error: 'no_api_key' })
-    const params = new URLSearchParams({ part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: '3', q: `${pick.artist} ${pick.title} karaoke`, key })
+    const params = new URLSearchParams({ part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: '10', q: `${pick.artist} ${pick.title} karaoke`, key })
     const r = await fetch(`https://www.googleapis.com/youtube/v3/search?${params}`)
     const d = await r.json()
     if (!r.ok) {
@@ -138,7 +140,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (quota) await credit(true)
       return res.status(502).json({ error: quota ? 'quota' : 'youtube_error' })
     }
-    const v = d.items?.[0]
+    // เลือกวิดีโอที่ชื่อมีชื่อเพลงจริง กันได้วิดีโอคนละเพลง
+    const want = norm(clean(pick.title))
+    const list: any[] = d.items ?? []
+    const v = want ? list.find(i => norm(decode(i.snippet.title)).includes(want)) : list[0]
     if (!v) return res.status(404).json({ error: 'no_match' })
     res.json({
       ref, pick,
