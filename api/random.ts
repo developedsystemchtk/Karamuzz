@@ -47,6 +47,22 @@ async function detail(t: any): Promise<Detail> {
   } catch { return { year: null, genre: null, album: t.album?.title ?? null } }
 }
 
+// เพลงไทยตามช่วงปี: Deezer มีเพลย์ลิสต์เพลงไทยน้อย จึงใช้ iTunes Search (ร้านไทย) ค้นด้วยคำไทยทั่วไป แล้วกรองตามวันที่ออกจริง
+const THAI_WORDS = ['รัก', 'ใจ', 'เธอ', 'คิดถึง', 'ฉัน', 'ฝัน', 'หัวใจ', 'ลืม', 'คืน', 'ฟ้า', 'น้ำตา', 'เหงา', 'ที่รัก', 'ขอ', 'เพียง', 'วันนี้']
+async function thaiEra(from: number, to: number) {
+  const words = shuffle(THAI_WORDS).slice(0, 4)
+  const rs = await Promise.all(words.map(w =>
+    fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(w)}&country=TH&media=music&entity=song&limit=200`, { signal: AbortSignal.timeout(5000) })
+      .then(r => r.json()).then(j => (j.results ?? []) as any[]).catch(() => [] as any[])))
+  const hits = rs.flat().filter(x => {
+    const y = Number(String(x.releaseDate ?? '').slice(0, 4))
+    return x.trackName && x.artistName && y >= from && y <= to && THAI.test(`${x.trackName} ${x.artistName}`)
+  })
+  if (!hits.length) return null
+  const x = shuffle(hits)[0]
+  return { t: { title: x.trackName as string, artist: { name: x.artistName as string } }, d: { year: Number(String(x.releaseDate).slice(0, 4)), genre: (x.primaryGenreName as string) ?? null, album: (x.collectionName as string) ?? null } as Detail }
+}
+
 // ชาเลนจ์ย้อนเวลา: หาเพลงจากเพลย์ลิสต์ "เพลงฮิตปี X" แล้วตรวจปีที่ออกจริงอยู่ในช่วงที่เลือก
 async function eraPick(from: number, to: number, region: string, deadline: number) {
   const years = shuffle(Array.from({ length: to - from + 1 }, (_, i) => from + i))
@@ -86,7 +102,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const from = Math.max(1950, Math.min(fromQ, thisYear))
       const to = Math.max(from, Math.min(toQ, thisYear, from + 9)) // ช่วงปีไม่เกิน 10 ปี
       const region = ['th', 'intl'].includes(String(req.query.region)) ? String(req.query.region) : 'all'
-      const found = await eraPick(from, to, region, deadline)
+      const found = (region === 'th' ? await thaiEra(from, to).catch(() => null) : null) ?? await eraPick(from, to, region, deadline)
       if (!found) return res.status(404).json({ error: 'no_era_match' })
       pick = { artist: found.t.artist.name, title: found.t.title, ...found.d }
     } else {
